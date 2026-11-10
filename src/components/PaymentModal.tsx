@@ -25,6 +25,9 @@ interface PaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
   onPaymentSuccess: (receipt: PaymentReceipt, updatedSession: UserSession) => void;
+  targetDeviceId?: string;
+  targetDeviceMac?: string;
+  targetDeviceName?: string;
 }
 
 export const PaymentModal: React.FC<PaymentModalProps> = ({
@@ -33,8 +36,14 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   isOpen,
   onClose,
   onPaymentSuccess,
+  targetDeviceId,
+  targetDeviceMac,
+  targetDeviceName,
 }) => {
   if (!isOpen || !plan) return null;
+
+  const activeBindingMac = targetDeviceMac || currentSession.macAddress || 'A4:C3:F0:88:91:2E';
+  const activeBindingDeviceName = targetDeviceName || currentSession.deviceName || 'Primary Student Device';
 
   // Paystack channels: 'card' | 'transfer' | 'ussd' | 'voucher'
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'transfer' | 'ussd' | 'voucher'>('card');
@@ -140,6 +149,46 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         year: 'numeric',
       }) + ', 23:59 WAT';
 
+    // Check if target device already exists in linkedDevices
+    let updatedLinkedDevices = [...(currentSession.linkedDevices || [])];
+    const existingIndex = updatedLinkedDevices.findIndex(
+      (d) =>
+        (targetDeviceId && d.id === targetDeviceId) ||
+        (targetDeviceMac && d.macAddress.toUpperCase() === targetDeviceMac.toUpperCase()) ||
+        d.macAddress.toUpperCase() === activeBindingMac.toUpperCase()
+    );
+
+    if (existingIndex >= 0) {
+      updatedLinkedDevices[existingIndex] = {
+        ...updatedLinkedDevices[existingIndex],
+        boundPlan: plan.title,
+        boundDuration: plan.duration || plan.validity,
+        daysLeft: planDays,
+        expiryDateFormatted: expiryFormatted,
+        autoRenew: true,
+        status: 'active',
+        boundAt: 'Today',
+      };
+    } else {
+      updatedLinkedDevices.push({
+        id: `dev_${Date.now()}`,
+        name: activeBindingDeviceName,
+        macAddress: activeBindingMac,
+        ipAddress: '10.42.18.110',
+        isCurrentDevice: activeBindingMac === currentSession.macAddress,
+        boundPlan: plan.title,
+        boundDuration: plan.duration || plan.validity,
+        daysLeft: planDays,
+        expiryDateFormatted: expiryFormatted,
+        autoRenew: true,
+        boundAt: 'Today',
+        status: 'active',
+      });
+    }
+
+    const isCurrentDeviceTargeted =
+      !targetDeviceMac || targetDeviceMac === currentSession.macAddress;
+
     // Create updated student session bound directly to MAC address
     const updatedSession: UserSession = {
       isLoggedIn: true,
@@ -150,35 +199,24 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       department: currentSession.department || 'Computer Science',
       level: currentSession.level || 'ND II',
       phone: phone.trim(),
-      planName: plan.title,
-      durationLabel: plan.duration || plan.validity,
+      planName: isCurrentDeviceTargeted ? plan.title : currentSession.planName,
+      durationLabel: isCurrentDeviceTargeted ? (plan.duration || plan.validity) : currentSession.durationLabel,
       isUnlimitedData: true,
       dataRemainingGB: 0,
       dataTotalGB: 0,
       connectedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      expiresAt: plan.validity,
-      daysLeft: planDays,
+      expiresAt: isCurrentDeviceTargeted ? plan.validity : currentSession.expiresAt,
+      daysLeft: isCurrentDeviceTargeted ? planDays : currentSession.daysLeft,
       hoursLeft: 0,
-      expiryDateFormatted: expiryFormatted,
-      autoRenew: true,
+      expiryDateFormatted: isCurrentDeviceTargeted ? expiryFormatted : currentSession.expiryDateFormatted,
+      autoRenew: isCurrentDeviceTargeted ? true : currentSession.autoRenew,
       deviceName: currentSession.deviceName || 'Primary Student Device',
       ipAddress: currentSession.ipAddress || '10.42.18.105',
       macAddress: currentSession.macAddress || 'A4:C3:F0:88:91:2E',
       macDetectionSource: currentSession.macDetectionSource,
-      activeDevices: 1,
+      activeDevices: updatedLinkedDevices.length,
       maxDevices: plan.category === 'monthly' ? 3 : 2,
-      linkedDevices: [
-        {
-          id: 'dev_pay_1',
-          name: currentSession.deviceName || 'Primary Student Device',
-          macAddress: currentSession.macAddress || 'A4:C3:F0:88:91:2E',
-          ipAddress: currentSession.ipAddress || '10.42.18.105',
-          isCurrentDevice: true,
-          boundPlan: plan.title,
-          boundAt: 'Today',
-          status: 'active',
-        },
-      ],
+      linkedDevices: updatedLinkedDevices,
     };
 
     onPaymentSuccess(newReceipt, updatedSession);
@@ -356,8 +394,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 <span className="font-mono font-bold text-slate-800">{receipt.studentMatric}</span>
               </div>
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                <span className="text-slate-500">Bound Device MAC:</span>
-                <span className="font-mono font-bold text-emerald-800">{currentSession.macAddress}</span>
+                <span className="text-slate-500">Bound Device:</span>
+                <span className="font-semibold text-slate-800">{activeBindingDeviceName}</span>
+              </div>
+              <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                <span className="text-slate-500">Bound Hardware MAC:</span>
+                <span className="font-mono font-bold text-emerald-800">{activeBindingMac}</span>
               </div>
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                 <span className="text-slate-500">Amount Paid:</span>
@@ -442,9 +484,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
             {/* Bound Hardware MAC Notice */}
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs">
-              <span className="text-slate-500">Subscription Bound to MAC:</span>
+              <div>
+                <span className="text-slate-500 block">Subscription Bound to Device:</span>
+                <span className="font-semibold text-slate-800">{activeBindingDeviceName}</span>
+              </div>
               <span className="font-mono font-bold text-emerald-800">
-                {currentSession.macAddress || 'A4:C3:F0:88:91:2E'}
+                {activeBindingMac}
               </span>
             </div>
 

@@ -1,12 +1,18 @@
 export interface LinkedDevice {
   id: string;
   name: string;
+  deviceType?: 'phone' | 'laptop' | 'tablet' | 'other';
   macAddress: string;
   ipAddress: string;
   isCurrentDevice: boolean;
   boundPlan: string;
+  boundDuration?: string;
+  daysLeft?: number;
+  expiryDateFormatted?: string;
+  autoRenew?: boolean;
   boundAt: string;
-  status: 'active' | 'idle';
+  status: 'active' | 'idle' | 'offline';
+  lastSeen?: string;
 }
 
 export interface UserSession {
