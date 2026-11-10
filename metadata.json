@@ -1,0 +1,6 @@
+{
+  "name": "MAPOLY WiFi - Student Campus Internet & Documentation Portal",
+  "description": "Moshood Abiola Polytechnic official campus wireless network portal, seamless student login and registration, internet data bundle purchases, and comprehensive connection documentation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
