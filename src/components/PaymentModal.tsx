@@ -194,7 +194,6 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       isLoggedIn: true,
       userType: currentSession.userType || 'student',
       matricNo: (matricNo || currentSession.matricNo || 'STUDENT').toUpperCase().trim(),
-      fullName: currentSession.fullName || 'MAPOLY Student',
       email: email.trim(),
       department: currentSession.department || 'Computer Science',
       level: currentSession.level || 'ND II',

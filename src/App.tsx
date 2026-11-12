@@ -13,7 +13,6 @@ export default function App() {
     isLoggedIn: false,
     userType: 'student',
     matricNo: '',
-    fullName: '',
     email: '',
     department: '',
     level: '',
