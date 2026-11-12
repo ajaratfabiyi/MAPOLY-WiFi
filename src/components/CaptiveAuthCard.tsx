@@ -57,7 +57,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
   const [regUserType, setRegUserType] = useState<'student' | 'lecturer' | 'visitor'>('student');
   const [regEmail, setRegEmail] = useState('');
   const [regMatricNo, setRegMatricNo] = useState('');
-  const [regStaffId, setRegStaffId] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
 
@@ -103,6 +102,43 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
   const strength = calculateStrength();
 
+  // Real login: verify credentials on the backend, then send the browser back to the MikroTik gateway
+  const handleApiLogin = async (email: string, password: string, apiUrl: string) => {
+    try {
+      const res = await fetch(`${apiUrl}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password,
+          mac: deviceInfo.macAddress,
+          ip: deviceInfo.ipAddress,
+          deviceName: deviceInfo.deviceName,
+        }),
+      });
+      const data = await res.json().catch(() => ({} as any));
+      if (!res.ok) {
+        setErrorMessage(data.detail || 'Invalid email or password.');
+        return;
+      }
+      if (!deviceInfo.linkLogin) {
+        setErrorMessage('Gateway login address is missing. Please reconnect to MAPOLY WiFi and try again.');
+        return;
+      }
+      // Hand the one-time token to the router, which opens internet access for this MAC
+      const sep = deviceInfo.linkLogin.includes('?') ? '&' : '?';
+      const dst = deviceInfo.linkOrig ? `&dst=${encodeURIComponent(deviceInfo.linkOrig)}` : '';
+      window.location.href =
+        `${deviceInfo.linkLogin}${sep}username=${encodeURIComponent(data.username || email)}` +
+        `&password=${encodeURIComponent(data.token)}${dst}`;
+    } catch {
+      setErrorMessage('Could not reach the MAPOLY login server. Check your connection and try again.');
+    } finally {
+      setIsSubmitting(false);
+      setAuthStatusMessage(null);
+    }
+  };
+
   // Login Submission
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,6 +159,22 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
     }
     if (loginPassword.length < 6) {
       setErrorMessage('Password must be at least 6 characters.');
+      return;
+    }
+
+    const apiUrl = import.meta.env.VITE_API_URL as string | undefined;
+    if (apiUrl) {
+      if (!deviceInfo.isRouterCaptured) {
+        setErrorMessage('This device was not detected by the campus gateway. Please connect to MAPOLY WiFi and open the portal again.');
+        return;
+      }
+      setIsSubmitting(true);
+      setAuthStatusMessage('Connecting to MAPOLY Core RADIUS Gateway...');
+      handleApiLogin(identifier, loginPassword, apiUrl);
+      return;
+    }
+    if (!import.meta.env.DEV) {
+      setErrorMessage('The login server is not configured yet. Please try again later.');
       return;
     }
 
@@ -264,10 +316,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         setErrorMessage('Please enter your official institutional email.');
         return;
       }
-      if (!regStaffId.trim()) {
-        setErrorMessage('Please enter your Staff ID Number.');
-        return;
-      }
     } else if (regUserType === 'visitor') {
       if (!regEmail.trim() || !regEmail.includes('@')) {
         setErrorMessage('Please enter a valid email address.');
@@ -299,7 +347,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         if (regUserType === 'student') {
           finalIdentifier = regMatricNo.toUpperCase().trim();
         } else if (regUserType === 'lecturer') {
-          finalIdentifier = regStaffId.toUpperCase().trim();
+          finalIdentifier = regEmail.trim();
         } else if (regUserType === 'visitor') {
           finalIdentifier = regEmail.trim();
         }
@@ -460,6 +508,14 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           <Radio className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span>Device MAC:</span>
           <span className="font-mono font-bold text-white tracking-wider break-all">{deviceInfo.macAddress}</span>
+          <button
+            type="button"
+            onClick={() => setShowMacModal(true)}
+            className="text-[11px] underline text-emerald-300 hover:text-white cursor-pointer ml-1"
+            title="View how your MAC address is captured"
+          >
+            (Inspect)
+          </button>
         </div>
       </div>
 
@@ -612,7 +668,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               </select>
               <p className="text-[11px] text-emerald-800">
                 {regUserType === 'student' && 'Requires Email, Matric No, and Password.'}
-                {regUserType === 'lecturer' && 'Requires Email, Staff ID, and Password.'}
+                {regUserType === 'lecturer' && 'Requires Institutional Email and Password.'}
                 {regUserType === 'visitor' && 'Quick guest registration: Email and Password only.'}
               </p>
             </div>
@@ -665,7 +721,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               </>
             )}
 
-            {/* B. If its LECTURER: collect full name, email, staff ID, password & confirm */}
+            {/* B. If its LECTURER: collect institutional email, password & confirm */}
             {regUserType === 'lecturer' && (
               <>
 
@@ -689,25 +745,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
-                      Staff ID Number
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
-                        <Briefcase className="w-4 h-4" />
-                      </div>
-                      <input
-                        type="text"
-                        required
-                        value={regStaffId}
-                        onChange={(e) => setRegStaffId(e.target.value)}
-                        placeholder="e.g. MAP/STAFF/0412"
-                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-mono uppercase"
-                      />
-                    </div>
-                  </div>
-                </div>
+</div>
               </>
             )}
 
@@ -735,7 +773,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                 </p>
               </div>
             )}
-
 
 
             {/* PASSWORD AND CONFIRM PASSWORD (WITH PREVIEW & 6-CHARACTER STRENGTH CHECK) */}
