@@ -54,11 +54,10 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
 
   // Sign up form state
-  const [regUserType, setRegUserType] = useState<'student' | 'lecturer' | 'visitor' | 'gated'>('student');
+  const [regUserType, setRegUserType] = useState<'student' | 'lecturer' | 'visitor'>('student');
   const [regEmail, setRegEmail] = useState('');
   const [regMatricNo, setRegMatricNo] = useState('');
   const [regStaffId, setRegStaffId] = useState('');
-  const [regGatePass, setRegGatePass] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
 
@@ -195,7 +194,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         }
 
         // Generic login fallback for any student/user who hasn't registered in this browser yet
-        const inferredType = 'visitor' as 'student' | 'lecturer' | 'visitor' | 'gated';
+        const inferredType = 'visitor' as 'student' | 'lecturer' | 'visitor';
 
         const session: UserSession = {
           isLoggedIn: true,
@@ -274,15 +273,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         setErrorMessage('Please enter a valid email address.');
         return;
       }
-    } else if (regUserType === 'gated') {
-      if (!regEmail.trim() || !regEmail.includes('@')) {
-        setErrorMessage('Please enter a valid contact email address.');
-        return;
-      }
-      if (!regGatePass.trim()) {
-        setErrorMessage('Please enter your Gate Pass ID / Access Code.');
-        return;
-      }
     }
 
     // Password strength & match check (6 character minimum)
@@ -312,8 +302,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           finalIdentifier = regStaffId.toUpperCase().trim();
         } else if (regUserType === 'visitor') {
           finalIdentifier = regEmail.trim();
-        } else if (regUserType === 'gated') {
-          finalIdentifier = regGatePass.toUpperCase().trim();
         }
 
         // Store newly registered account in localStorage so user can re-login later
@@ -472,14 +460,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           <Radio className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span>Device MAC:</span>
           <span className="font-mono font-bold text-white tracking-wider break-all">{deviceInfo.macAddress}</span>
-          <button
-            type="button"
-            onClick={() => setShowMacModal(true)}
-            className="text-[11px] underline text-emerald-300 hover:text-white cursor-pointer ml-1"
-            title="View how your MAC address is captured"
-          >
-            (Inspect)
-          </button>
         </div>
       </div>
 
@@ -621,7 +601,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               <select
                 value={regUserType}
                 onChange={(e) => {
-                  setRegUserType(e.target.value as 'student' | 'lecturer' | 'visitor' | 'gated');
+                  setRegUserType(e.target.value as 'student' | 'lecturer' | 'visitor');
                   setErrorMessage(null);
                 }}
                 className="w-full px-3.5 py-2.5 bg-white border border-emerald-300 rounded-lg text-sm font-semibold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer shadow-xs"
@@ -629,13 +609,11 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                 <option value="student">Student (Polytechnic ND/HND Student)</option>
                 <option value="lecturer">Lecturer (Academic & Teaching Staff)</option>
                 <option value="visitor">Visitor (Campus Guest / Temporary Access)</option>
-                <option value="gated">Gated (Campus Pass / Gated Personnel)</option>
               </select>
               <p className="text-[11px] text-emerald-800">
                 {regUserType === 'student' && 'Requires Email, Matric No, and Password.'}
                 {regUserType === 'lecturer' && 'Requires Email, Staff ID, and Password.'}
                 {regUserType === 'visitor' && 'Quick guest registration: Email and Password only.'}
-                {regUserType === 'gated' && 'Requires Email, Gate Pass ID, and Password.'}
               </p>
             </div>
 
@@ -758,51 +736,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               </div>
             )}
 
-            {/* D. If its GATED: collect full name, email, gate pass ID, password & confirm */}
-            {regUserType === 'gated' && (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
-                      Contact Email
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
-                        <Mail className="w-4 h-4" />
-                      </div>
-                      <input
-                        type="email"
-                        required
-                        value={regEmail}
-                        onChange={(e) => setRegEmail(e.target.value)}
-                        placeholder="contact@company.com"
-                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
-                    Gate Pass ID / Access Code
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
-                      <Key className="w-4 h-4" />
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      value={regGatePass}
-                      onChange={(e) => setRegGatePass(e.target.value)}
-                      placeholder="e.g. GATE-2026-9041"
-                      className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-mono uppercase"
-                    />
-                  </div>
-                </div>
-              </>
-            )}
 
             {/* PASSWORD AND CONFIRM PASSWORD (WITH PREVIEW & 6-CHARACTER STRENGTH CHECK) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
