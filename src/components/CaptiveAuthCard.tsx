@@ -31,12 +31,10 @@ import { DeviceMacModal } from './DeviceMacModal';
 
 interface CaptiveAuthCardProps {
   onLoginSuccess: (session: UserSession) => void;
-  onOpenDocGuide: (osId: string) => void;
 }
 
 export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
   onLoginSuccess,
-  onOpenDocGuide,
 }) => {
   // Device Hardware MAC Info
   const [deviceInfo, setDeviceInfo] = useState(getCapturedDeviceInfo());
@@ -483,30 +481,30 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200/80 overflow-hidden">
+    <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200/80 overflow-hidden w-full">
       {/* Top Banner Header */}
-      <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 text-white px-6 sm:px-8 py-6 text-center">
-        <h1 className="text-2xl sm:text-3xl font-extrabold font-display tracking-tight text-white">
+      <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 text-white px-4 py-5 sm:px-8 sm:py-6 text-center">
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold font-display tracking-tight text-white">
           Welcome to MAPOLY WiFi
         </h1>
         {/* Device MAC Capture Ribbon */}
-        <div className="mt-3 inline-flex items-center gap-2 bg-emerald-950/60 backdrop-blur-xs border border-emerald-500/40 px-3 py-1.5 rounded-full text-xs text-emerald-100">
+        <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 bg-emerald-950/60 backdrop-blur-xs border border-emerald-500/40 px-3 py-1.5 rounded-xl sm:rounded-full text-xs text-emerald-100 max-w-full">
           <Radio className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span>Device MAC:</span>
-          <span className="font-mono font-bold text-white tracking-wider">{deviceInfo.macAddress}</span>
+          <span className="font-mono font-bold text-white tracking-wider break-all">{deviceInfo.macAddress}</span>
           <button
             type="button"
             onClick={() => setShowMacModal(true)}
-            className="ml-1 text-[11px] underline text-emerald-300 hover:text-white cursor-pointer"
+            className="text-[11px] underline text-emerald-300 hover:text-white cursor-pointer ml-1"
             title="View how your MAC address is captured"
           >
-            (How is this captured?)
+            (Inspect)
           </button>
         </div>
       </div>
 
       {/* Main Body Forms */}
-      <div className="p-6 sm:p-8">
+      <div className="p-4 sm:p-6 md:p-8">
         {/* Error message alert */}
         {errorMessage && (
           <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-3 text-rose-800 text-xs sm:text-sm animate-in fade-in duration-150">
@@ -543,7 +541,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   value={loginIdentifier}
                   onChange={(e) => setLoginIdentifier(e.target.value)}
                   placeholder="e.g. 2024/ND/CMP/0142, MAP/STAFF/0412, or email"
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono tracking-wide"
+                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono tracking-wide"
                 />
               </div>
             </div>
@@ -571,7 +569,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="w-full pl-10 pr-11 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-colors"
+                  className="w-full pl-10 pr-11 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-colors"
                 />
                 <button
                   type="button"

@@ -32,6 +32,8 @@ import {
   Edit3,
   Plus,
   Tablet,
+  Menu,
+  X,
 } from 'lucide-react';
 import { UserSession, LinkedDevice, DataPlan, PaymentReceipt } from '../types';
 import { DATA_PLANS } from '../data/mockData';
@@ -42,7 +44,6 @@ interface StudentDashboardProps {
   session: UserSession;
   onLogout: () => void;
   onUpdateSession: (updated: UserSession) => void;
-  onOpenSpeedTest?: () => void;
   showToast: (msg: string) => void;
 }
 
@@ -50,11 +51,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   session,
   onLogout,
   onUpdateSession,
-  onOpenSpeedTest,
   showToast,
 }) => {
   // Navigation tabs: 'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings'
   const [activeTab, setActiveTab] = useState<'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings'>('overview');
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Selected plan for checkout modal
   const [selectedPlanForPayment, setSelectedPlanForPayment] = useState<DataPlan | null>(null);
@@ -327,11 +328,224 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200/80 overflow-hidden w-full mx-auto my-6 flex flex-col md:flex-row min-h-[640px]">
+    <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200/80 overflow-hidden w-full mx-auto my-3 sm:my-6 flex flex-col md:flex-row min-h-[640px] relative">
       {/* ========================================================================= */}
-      {/* SIDEBAR MENU */}
+      {/* MOBILE TOP BAR (md:hidden) */}
       {/* ========================================================================= */}
-      <aside className="w-full md:w-64 bg-slate-900 text-white flex flex-col justify-between shrink-0 border-r border-slate-800 p-5 sm:p-6">
+      <div className="md:hidden flex items-center justify-between p-3.5 bg-slate-900 text-white border-b border-slate-800 shrink-0">
+        <button
+          type="button"
+          onClick={() => setIsMobileSidebarOpen(true)}
+          className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 text-xs font-bold border border-slate-700/80 cursor-pointer shadow-xs transition-all"
+          aria-label="Open sidebar menu"
+        >
+          <Menu className="w-4 h-4 text-emerald-400" />
+          <span>Menu</span>
+        </button>
+
+        <div className="flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span className="font-display font-extrabold text-sm tracking-tight text-white">
+            MAPOLY<span className="text-emerald-400">WiFi</span>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+            session.daysLeft > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+          }`}>
+            {session.daysLeft > 0 ? `${session.daysLeft}d left` : 'No plan'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsMobileSidebarOpen(true)}
+            className="w-8 h-8 rounded-lg bg-emerald-600/30 text-emerald-400 border border-emerald-500/40 flex items-center justify-center font-bold text-xs"
+            title="Open account menu"
+          >
+            {session.fullName ? session.fullName.charAt(0).toUpperCase() : 'M'}
+          </button>
+        </div>
+      </div>
+
+      {/* ========================================================================= */}
+      {/* MOBILE OFF-CANVAS SIDEBAR DRAWER (md:hidden) */}
+      {/* ========================================================================= */}
+      {isMobileSidebarOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex animate-in fade-in duration-200">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs transition-opacity"
+            onClick={() => setIsMobileSidebarOpen(false)}
+          />
+
+          {/* Drawer Panel */}
+          <aside className="relative z-50 w-72 sm:w-80 bg-slate-900 text-white flex flex-col justify-between p-5 shadow-2xl border-r border-slate-800 h-full overflow-y-auto animate-in slide-in-from-left duration-200">
+            <div className="space-y-5">
+              {/* Drawer Header */}
+              <div className="flex items-center justify-between pb-3.5 border-b border-slate-800">
+                <div className="flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-lg bg-emerald-600 flex items-center justify-center text-white font-bold text-xs">
+                    <Wifi className="w-4 h-4" />
+                  </span>
+                  <span className="font-display font-extrabold text-sm text-white">
+                    MAPOLY<span className="text-emerald-400">WiFi</span>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileSidebarOpen(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                  aria-label="Close sidebar menu"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Student Identity Card */}
+              <div className="flex items-center gap-3 p-3 bg-slate-800/70 rounded-xl border border-slate-700/60">
+                <div className="w-11 h-11 rounded-xl bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-lg shrink-0">
+                  {session.fullName ? session.fullName.charAt(0).toUpperCase() : 'M'}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-white truncate">{session.fullName}</h3>
+                  <p className="text-[11px] font-mono text-emerald-400 truncate">{session.matricNo}</p>
+                  <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 font-semibold uppercase text-[9px] tracking-wider border border-emerald-800/60 mt-0.5">
+                    {session.userType || 'student'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Navigation Menu in Drawer */}
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2 px-1">
+                  Sidebar Menu
+                </p>
+                <nav className="space-y-1.5">
+                  <button
+                    onClick={() => {
+                      setActiveTab('overview');
+                      setIsMobileSidebarOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
+                      activeTab === 'overview'
+                        ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-900/40'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    <Radio className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Active Device & Plan</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setActiveTab('manage-devices');
+                      setIsMobileSidebarOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
+                      activeTab === 'manage-devices'
+                        ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-900/40'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3 truncate">
+                      <Laptop className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Manage Devices</span>
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-400 font-mono text-[10px] font-bold border border-slate-700 shrink-0">
+                      {session.linkedDevices?.length || 1}/{session.maxDevices || 2}
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setActiveTab('buy-plan');
+                      setIsMobileSidebarOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
+                      activeTab === 'buy-plan'
+                        ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-900/40'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3 truncate">
+                      <ShoppingCart className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Buy Internet Plan</span>
+                    </span>
+                    {(!session.daysLeft || session.daysLeft === 0) && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-bold text-[9px] uppercase shrink-0">
+                        Required
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setActiveTab('profile');
+                      setIsMobileSidebarOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
+                      activeTab === 'profile'
+                        ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-900/40'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    <User className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Student Profile</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setActiveTab('settings');
+                      setIsMobileSidebarOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
+                      activeTab === 'settings'
+                        ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-900/40'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    <SettingsIcon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Settings & Password</span>
+                  </button>
+                </nav>
+              </div>
+
+              {/* Hardware MAC & Expiry Card in Drawer */}
+              <div className="p-3.5 bg-slate-800/80 rounded-xl border border-slate-700/60 text-xs space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <span>Active Subscription</span>
+                  <span className={`font-bold ${session.daysLeft > 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                    {session.daysLeft > 0 ? `${session.daysLeft}d left` : 'No plan'}
+                  </span>
+                </div>
+                <p className="font-semibold text-white truncate text-xs">{session.planName}</p>
+                <div className="pt-1 border-t border-slate-700 text-[10px]">
+                  <span className="font-mono text-emerald-400 truncate block">MAC: {session.macAddress}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Sign Out Button in Drawer */}
+            <div className="pt-4 mt-6 border-t border-slate-800">
+              <button
+                onClick={() => {
+                  setIsMobileSidebarOpen(false);
+                  onLogout();
+                }}
+                className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 rounded-xl transition-all cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* DESKTOP SIDEBAR MENU (md:flex md:w-64) */}
+      {/* ========================================================================= */}
+      <aside className="hidden md:flex md:w-64 bg-slate-900 text-white flex-col justify-between shrink-0 border-r border-slate-800 p-5 sm:p-6 transition-all">
         <div className="space-y-6">
           {/* User profile snippet at top of sidebar */}
           <div className="flex items-center gap-3 pb-5 border-b border-slate-800">
@@ -424,7 +638,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           </div>
 
           {/* Compact Hardware MAC & Expiry status in sidebar */}
-          <div className="hidden md:block p-3.5 bg-slate-800/80 rounded-xl border border-slate-700/60 text-xs space-y-2">
+          <div className="p-3.5 bg-slate-800/80 rounded-xl border border-slate-700/60 text-xs space-y-2">
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <span>Active Plan</span>
               <span className={`font-bold ${session.daysLeft > 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
@@ -432,16 +646,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </span>
             </div>
             <p className="font-semibold text-white truncate text-xs">{session.planName}</p>
-            <div className="flex items-center justify-between pt-1 border-t border-slate-700 text-[10px]">
-              <span className="font-mono text-emerald-400 truncate">MAC: {session.macAddress}</span>
-              <button
-                type="button"
-                onClick={() => setShowMacModal(true)}
-                className="text-slate-400 hover:text-white underline cursor-pointer"
-                title="View how your MAC address was captured"
-              >
-                Inspect
-              </button>
+            <div className="pt-1 border-t border-slate-700 text-[10px]">
+              <span className="font-mono text-emerald-400 truncate block">MAC: {session.macAddress}</span>
             </div>
           </div>
         </div>
@@ -461,11 +667,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       {/* ========================================================================= */}
       {/* MAIN CONTENT AREA */}
       {/* ========================================================================= */}
-      <div className="flex-1 p-6 sm:p-8 bg-slate-50/50 flex flex-col min-w-0">
+      <div className="flex-1 p-4 sm:p-6 md:p-8 pb-24 md:pb-8 bg-slate-50/50 flex flex-col min-w-0">
         {/* Top Header of Content Area */}
-        <div className="flex items-center justify-between pb-5 mb-6 border-b border-slate-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 sm:pb-5 mb-5 sm:mb-6 border-b border-slate-200 gap-2 sm:gap-4">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold font-display text-slate-900">
+            <h2 className="text-lg sm:text-xl md:text-2xl font-bold font-display text-slate-900">
               {activeTab === 'overview' && 'Active Device & Plan'}
               {activeTab === 'manage-devices' && 'Manage Connected Devices'}
               {activeTab === 'buy-plan' && 'Buy Internet Plan'}
@@ -1465,7 +1671,86 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         )}
       </div>
 
-      {/* Payment Checkout Modal */}
+      {/* Mobile Bottom Navigation Bar (md:hidden) */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 py-1 px-2 flex items-center justify-around shadow-[0_-4px_20px_rgba(0,0,0,0.06)]"
+      >
+        <button
+          type="button"
+          onClick={() => setActiveTab('overview')}
+          className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-semibold transition-all cursor-pointer select-none min-w-[56px] ${
+            activeTab === 'overview'
+              ? 'text-emerald-700 font-bold bg-emerald-50/80'
+              : 'text-slate-500 hover:text-slate-900 active:scale-95'
+          }`}
+        >
+          <Radio className={`w-4 h-4 mb-0.5 ${activeTab === 'overview' ? 'text-emerald-600 stroke-[2.5]' : 'text-slate-400'}`} />
+          <span>Plan</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('manage-devices')}
+          className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-semibold transition-all cursor-pointer select-none relative min-w-[56px] ${
+            activeTab === 'manage-devices'
+              ? 'text-emerald-700 font-bold bg-emerald-50/80'
+              : 'text-slate-500 hover:text-slate-900 active:scale-95'
+          }`}
+        >
+          <div className="relative">
+            <Laptop className={`w-4 h-4 mb-0.5 ${activeTab === 'manage-devices' ? 'text-emerald-600 stroke-[2.5]' : 'text-slate-400'}`} />
+            <span className="absolute -top-1 -right-2 px-1 py-0.2 bg-slate-900 text-emerald-400 rounded-full text-[8px] font-mono font-bold leading-tight">
+              {session.linkedDevices?.length || 1}
+            </span>
+          </div>
+          <span>Devices</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('buy-plan')}
+          className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-semibold transition-all cursor-pointer select-none relative min-w-[56px] ${
+            activeTab === 'buy-plan'
+              ? 'text-emerald-700 font-bold bg-emerald-50/80'
+              : 'text-slate-500 hover:text-slate-900 active:scale-95'
+          }`}
+        >
+          <div className="relative">
+            <ShoppingCart className={`w-4 h-4 mb-0.5 ${activeTab === 'buy-plan' ? 'text-emerald-600 stroke-[2.5]' : 'text-slate-400'}`} />
+            {(!session.daysLeft || session.daysLeft === 0) && (
+              <span className="absolute -top-1 -right-2 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white animate-pulse" />
+            )}
+          </div>
+          <span>Buy</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('profile')}
+          className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-semibold transition-all cursor-pointer select-none min-w-[56px] ${
+            activeTab === 'profile'
+              ? 'text-emerald-700 font-bold bg-emerald-50/80'
+              : 'text-slate-500 hover:text-slate-900 active:scale-95'
+          }`}
+        >
+          <User className={`w-4 h-4 mb-0.5 ${activeTab === 'profile' ? 'text-emerald-600 stroke-[2.5]' : 'text-slate-400'}`} />
+          <span>Profile</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('settings')}
+          className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-semibold transition-all cursor-pointer select-none min-w-[56px] ${
+            activeTab === 'settings'
+              ? 'text-emerald-700 font-bold bg-emerald-50/80'
+              : 'text-slate-500 hover:text-slate-900 active:scale-95'
+          }`}
+        >
+          <SettingsIcon className={`w-4 h-4 mb-0.5 ${activeTab === 'settings' ? 'text-emerald-600 stroke-[2.5]' : 'text-slate-400'}`} />
+          <span>Settings</span>
+        </button>
+      </nav>
       <PaymentModal
         isOpen={isPaymentModalOpen}
         plan={selectedPlanForPayment}

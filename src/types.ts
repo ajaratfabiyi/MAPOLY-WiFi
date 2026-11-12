@@ -60,46 +60,6 @@ export interface DataPlan {
   dataGB?: number;
 }
 
-export interface HotspotLocation {
-  id: string;
-  name: string;
-  area: string;
-  signalStrength: 'Excellent' | 'Good' | 'Fair';
-  activeAccessPoints: number;
-  connectedStudents: number;
-  avgSpeedMbps: number;
-  status: 'optimal' | 'moderate' | 'busy';
-  description: string;
-}
-
-export interface DocGuide {
-  id: string;
-  osName: string;
-  osIcon: string;
-  summary: string;
-  recommendedSettings: {
-    ssid: string;
-    security: string;
-    eapMethod: string;
-    phase2Auth: string;
-    caCert: string;
-  };
-  steps: {
-    stepNumber: number;
-    title: string;
-    instruction: string;
-    tip?: string;
-  }[];
-  troubleshootingTips: string[];
-}
-
-export interface FAQItem {
-  id: string;
-  question: string;
-  answer: string;
-  category: 'connection' | 'billing' | 'account' | 'speed';
-}
-
 export interface PaymentReceipt {
   reference: string;
   planTitle: string;

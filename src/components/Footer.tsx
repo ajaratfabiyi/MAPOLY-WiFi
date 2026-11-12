@@ -13,7 +13,7 @@ export const Footer: React.FC = () => {
             MAPOLY<span className="text-emerald-400">WiFi</span>
           </span>
         </div>
-        <p>© {new Date().getFullYear()} Moshood Abiola Polytechnic (MAPOLY). All rights reserved.</p>
+        <p className="text-center sm:text-right">© {new Date().getFullYear()} Moshood Abiola Polytechnic (MAPOLY). All rights reserved.</p>
       </div>
     </footer>
   );
