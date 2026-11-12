@@ -55,7 +55,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
   // Sign up form state
   const [regUserType, setRegUserType] = useState<'student' | 'lecturer' | 'visitor' | 'gated'>('student');
-  const [regFullName, setRegFullName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regMatricNo, setRegMatricNo] = useState('');
   const [regStaffId, setRegStaffId] = useState('');
@@ -112,7 +111,11 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
     const identifier = loginIdentifier.trim();
     if (!identifier) {
-      setErrorMessage('Please enter your Matric No, Staff ID, Gate Pass, or Email.');
+      setErrorMessage('Please enter your email address.');
+      return;
+    }
+    if (!identifier.includes('@')) {
+      setErrorMessage('Please enter a valid email address.');
       return;
     }
     if (!loginPassword.trim()) {
@@ -140,8 +143,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             const accounts = JSON.parse(stored);
             const found = accounts.find(
               (acc: any) =>
-                (acc.matricNo.toLowerCase() === identifier.toLowerCase() ||
-                 acc.email.toLowerCase() === identifier.toLowerCase()) &&
+                (acc.email || '').toLowerCase() === identifier.toLowerCase() &&
                 acc.password === loginPassword
             );
 
@@ -194,17 +196,14 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         }
 
         // Generic login fallback for any student/user who hasn't registered in this browser yet
-        let inferredType: 'student' | 'lecturer' | 'visitor' | 'gated' = 'student';
-        if (identifier.toUpperCase().includes('STAFF')) inferredType = 'lecturer';
-        else if (identifier.includes('@')) inferredType = 'visitor';
-        else if (identifier.toUpperCase().includes('GATE')) inferredType = 'gated';
+        const inferredType = 'visitor' as 'student' | 'lecturer' | 'visitor' | 'gated';
 
         const session: UserSession = {
           isLoggedIn: true,
           userType: inferredType,
-          matricNo: identifier.toUpperCase(),
-          fullName: identifier.includes('@') ? 'Campus Visitor' : `User (${identifier.toUpperCase()})`,
-          email: identifier.includes('@') ? identifier : `${identifier.toLowerCase().replace(/[^a-z0-9]/g, '')}@mapoly.edu.ng`,
+          matricNo: '',
+          fullName: '',
+          email: identifier,
           department: inferredType === 'lecturer' ? 'Academic Faculty' : 'Computer Science',
           level: inferredType === 'student' ? 'ND I' : 'Staff/Guest',
           phone: '08123456789',
@@ -255,10 +254,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
     // Validation per user type
     if (regUserType === 'student') {
-      if (!regFullName.trim()) {
-        setErrorMessage('Please enter your Full Name.');
-        return;
-      }
       if (!regEmail.trim() || !regEmail.includes('@')) {
         setErrorMessage('Please enter a valid student email address.');
         return;
@@ -268,10 +263,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         return;
       }
     } else if (regUserType === 'lecturer') {
-      if (!regFullName.trim()) {
-        setErrorMessage('Please enter your Full Name.');
-        return;
-      }
       if (!regEmail.trim() || !regEmail.includes('@')) {
         setErrorMessage('Please enter your official institutional email.');
         return;
@@ -286,10 +277,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         return;
       }
     } else if (regUserType === 'gated') {
-      if (!regFullName.trim()) {
-        setErrorMessage('Please enter Full Name or Organization.');
-        return;
-      }
       if (!regEmail.trim() || !regEmail.includes('@')) {
         setErrorMessage('Please enter a valid contact email address.');
         return;
@@ -320,20 +307,15 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         setAuthStatusMessage(null);
 
         let finalIdentifier = '';
-        let finalFullName = '';
 
         if (regUserType === 'student') {
           finalIdentifier = regMatricNo.toUpperCase().trim();
-          finalFullName = regFullName.trim();
         } else if (regUserType === 'lecturer') {
           finalIdentifier = regStaffId.toUpperCase().trim();
-          finalFullName = regFullName.trim();
         } else if (regUserType === 'visitor') {
           finalIdentifier = regEmail.trim();
-          finalFullName = 'Campus Visitor';
         } else if (regUserType === 'gated') {
           finalIdentifier = regGatePass.toUpperCase().trim();
-          finalFullName = regFullName.trim();
         }
 
         // Store newly registered account in localStorage so user can re-login later
@@ -343,7 +325,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           accountsList.push({
             userType: regUserType,
             matricNo: finalIdentifier,
-            fullName: finalFullName,
+            fullName: '',
             email: regEmail.trim(),
             password: regPassword,
             department: regUserType === 'student' ? 'Computer Science' : regUserType === 'lecturer' ? 'Academic Faculty' : 'Campus Guest',
@@ -362,7 +344,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           isLoggedIn: true,
           userType: regUserType,
           matricNo: finalIdentifier,
-          fullName: finalFullName,
+          fullName: '',
           email: regEmail.trim(),
           department: regUserType === 'student' ? 'Computer Science' : regUserType === 'lecturer' ? 'Academic Faculty' : 'Campus Guest',
           level: regUserType === 'student' ? 'ND I' : 'Guest/Staff',
@@ -442,7 +424,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           isLoggedIn: true,
           userType: 'student',
           matricNo: voucherMatric.toUpperCase().trim(),
-          fullName: 'Campus Voucher User',
+          fullName: '',
           email: 'voucher.user@mapoly.edu.ng',
           department: 'Science & Technology',
           level: 'ND I',
@@ -531,20 +513,20 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-bold uppercase tracking-wider text-emerald-950">
-                  Matric No / Staff ID / Email / Gate Pass
+                  Email Address
                 </label>
               </div>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
-                  <User className="w-4 h-4" />
+                  <Mail className="w-4 h-4" />
                 </div>
                 <input
-                  type="text"
+                  type="email"
                   required
                   value={loginIdentifier}
                   onChange={(e) => setLoginIdentifier(e.target.value)}
-                  placeholder="e.g. 2024/ND/CMP/0142, MAP/STAFF/0412, or email"
-                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-base sm:text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-mono tracking-wide"
+                  placeholder="e.g. student@mapoly.edu.ng"
+                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-base sm:text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
             </div>
@@ -655,10 +637,10 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                 <option value="gated">Gated (Campus Pass / Gated Personnel)</option>
               </select>
               <p className="text-[11px] text-emerald-800">
-                {regUserType === 'student' && 'Requires Full Name, Email, Matric No, and Password.'}
-                {regUserType === 'lecturer' && 'Requires Full Name, Email, Staff ID, and Password.'}
+                {regUserType === 'student' && 'Requires Email, Matric No, and Password.'}
+                {regUserType === 'lecturer' && 'Requires Email, Staff ID, and Password.'}
                 {regUserType === 'visitor' && 'Quick guest registration: Email and Password only.'}
-                {regUserType === 'gated' && 'Requires Full Name, Email, Gate Pass ID, and Password.'}
+                {regUserType === 'gated' && 'Requires Email, Gate Pass ID, and Password.'}
               </p>
             </div>
 
@@ -667,24 +649,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             {/* A. If its STUDENT: collect full name, email, matric no, password & confirm */}
             {regUserType === 'student' && (
               <>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
-                    Full Name (Surname First)
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
-                      <User className="w-4 h-4" />
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      value={regFullName}
-                      onChange={(e) => setRegFullName(e.target.value)}
-                      placeholder="e.g. Fabiyi Ajarat"
-                      className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                    />
-                  </div>
-                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -731,24 +695,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             {/* B. If its LECTURER: collect full name, email, staff ID, password & confirm */}
             {regUserType === 'lecturer' && (
               <>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
-                    Full Name (with Title)
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
-                      <User className="w-4 h-4" />
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      value={regFullName}
-                      onChange={(e) => setRegFullName(e.target.value)}
-                      placeholder="e.g. Dr. Adeleke Babatunde"
-                      className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                    />
-                  </div>
-                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -821,24 +767,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             {regUserType === 'gated' && (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
-                      Full Name / Organization
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
-                        <User className="w-4 h-4" />
-                      </div>
-                      <input
-                        type="text"
-                        required
-                        value={regFullName}
-                        onChange={(e) => setRegFullName(e.target.value)}
-                        placeholder="e.g. Kolawole & Partners"
-                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                      />
-                    </div>
-                  </div>
 
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">

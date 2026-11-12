@@ -87,7 +87,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
   // Profile Edit State
   const [isEditingProfile, setIsEditingProfile] = useState(false);
-  const [profileFullName, setProfileFullName] = useState(session.fullName);
   const [profilePhone, setProfilePhone] = useState(session.phone || '08123456789');
   const [profileEmail, setProfileEmail] = useState(session.email || '');
 
@@ -125,7 +124,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     e.preventDefault();
     onUpdateSession({
       ...session,
-      fullName: profileFullName.trim(),
       phone: profilePhone.trim(),
       email: profileEmail.trim(),
     });
@@ -371,7 +369,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             className="w-8 h-8 rounded-lg bg-emerald-800 text-white border border-emerald-600 flex items-center justify-center font-bold text-xs cursor-pointer"
             title="Open account menu"
           >
-            {session.fullName ? session.fullName.charAt(0).toUpperCase() : 'M'}
+            {(session.email || 'M').charAt(0).toUpperCase()}
           </button>
         </div>
       </div>
@@ -413,10 +411,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               {/* Student Identity Card */}
               <div className="flex items-center gap-3 p-3 bg-emerald-900/80 rounded-xl border border-emerald-800">
                 <div className="w-11 h-11 rounded-xl bg-white text-emerald-950 flex items-center justify-center font-extrabold text-lg shrink-0">
-                  {session.fullName ? session.fullName.charAt(0).toUpperCase() : 'M'}
+                  {(session.email || 'M').charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-white truncate">{session.fullName}</h3>
+                  <h3 className="text-sm font-bold text-white truncate">{session.email}</h3>
                   <p className="text-[11px] font-mono text-emerald-200 truncate">{session.matricNo}</p>
                   <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-800 text-white font-semibold uppercase text-[9px] tracking-wider border border-emerald-700 mt-0.5">
                     {session.userType || 'student'}
@@ -559,10 +557,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           {/* User profile snippet at top of sidebar */}
           <div className="flex items-center gap-3 pb-5 border-b border-emerald-900">
             <div className="w-10 h-10 rounded-xl bg-white text-emerald-950 flex items-center justify-center font-extrabold text-base shrink-0">
-              {session.fullName ? session.fullName.charAt(0).toUpperCase() : 'M'}
+              {(session.email || 'M').charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-white truncate">{session.fullName}</h3>
+              <h3 className="text-sm font-bold text-white truncate">{session.email}</h3>
               <p className="text-[11px] font-mono text-emerald-200 truncate">{session.matricNo}</p>
               <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-800 text-white font-semibold uppercase text-[9px] tracking-wider border border-emerald-700 mt-0.5">
                 {session.userType || 'student'}
@@ -1239,7 +1237,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     </span>
                   </div>
                   <h3 className="text-sm sm:text-base font-bold text-emerald-950 mt-1">
-                    Welcome to MAPOLY WiFi, {session.fullName}!
+                    Welcome to MAPOLY WiFi!
                   </h3>
                   <p className="text-xs text-emerald-800 mt-1 leading-relaxed">
                     Your account has been registered and verified on the campus network. Please select any unlimited duration plan below (2-Day, Weekly, Bi-Weekly, or Monthly) to activate high-speed internet access on this device.
@@ -1393,18 +1391,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             {isEditingProfile ? (
               <form onSubmit={handleSaveProfile} className="space-y-4 bg-emerald-50/50 p-6 rounded-2xl border border-emerald-200">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1.5">
-                      Full Name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={profileFullName}
-                      onChange={(e) => setProfileFullName(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
 
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1.5">
@@ -1445,11 +1431,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </form>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-4 bg-emerald-50/40 border border-emerald-200 rounded-xl">
-                  <span className="text-[11px] text-emerald-800/80 uppercase tracking-wider block">Full Name</span>
-                  <span className="text-base font-bold text-emerald-950">{session.fullName}</span>
-                </div>
-
                 <div className="p-4 bg-emerald-50/40 border border-emerald-200 rounded-xl">
                   <span className="text-[11px] text-emerald-800/80 uppercase tracking-wider block">User Type</span>
                   <span className="text-base font-bold text-emerald-800 capitalize">

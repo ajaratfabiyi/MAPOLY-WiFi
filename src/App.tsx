@@ -59,9 +59,9 @@ export default function App() {
     setSession(newSession);
     setDashboardTab(targetTab);
     if (targetTab === 'buy-plan') {
-      showToast(`Registration complete, ${newSession.fullName}! Choose an internet pass to activate your access.`);
+      showToast(`Registration complete! Choose an internet pass to activate your access.`);
     } else {
-      showToast(`Welcome ${newSession.fullName}! Connected to MAPOLY WiFi.`);
+      showToast('Welcome! Connected to MAPOLY WiFi.');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
