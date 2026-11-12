@@ -16,7 +16,6 @@ import {
   Mail,
   BadgeCheck,
   Building,
-  GraduationCap,
   Briefcase,
   Key,
   Shield,
@@ -54,9 +53,8 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
 
   // Sign up form state
-  const [regUserType, setRegUserType] = useState<'student' | 'lecturer' | 'visitor'>('student');
+  const [regUserType, setRegUserType] = useState<'student' | 'lecturer' | 'visitor' | 'gated'>('student');
   const [regEmail, setRegEmail] = useState('');
-  const [regMatricNo, setRegMatricNo] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
 
@@ -246,7 +244,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         }
 
         // Generic login fallback for any student/user who hasn't registered in this browser yet
-        const inferredType = 'visitor' as 'student' | 'lecturer' | 'visitor';
+        const inferredType = 'visitor' as 'student' | 'lecturer' | 'visitor' | 'gated';
 
         const session: UserSession = {
           isLoggedIn: true,
@@ -307,10 +305,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         setErrorMessage('Please enter a valid student email address.');
         return;
       }
-      if (!regMatricNo.trim()) {
-        setErrorMessage('Please enter your Matriculation or JAMB Registration Number.');
-        return;
-      }
     } else if (regUserType === 'lecturer') {
       if (!regEmail.trim() || !regEmail.includes('@')) {
         setErrorMessage('Please enter your official institutional email.');
@@ -319,6 +313,11 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
     } else if (regUserType === 'visitor') {
       if (!regEmail.trim() || !regEmail.includes('@')) {
         setErrorMessage('Please enter a valid email address.');
+        return;
+      }
+    } else if (regUserType === 'gated') {
+      if (!regEmail.trim() || !regEmail.includes('@')) {
+        setErrorMessage('Please enter a valid contact email address.');
         return;
       }
     }
@@ -345,10 +344,12 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         let finalIdentifier = '';
 
         if (regUserType === 'student') {
-          finalIdentifier = regMatricNo.toUpperCase().trim();
+          finalIdentifier = regEmail.trim();
         } else if (regUserType === 'lecturer') {
           finalIdentifier = regEmail.trim();
         } else if (regUserType === 'visitor') {
+          finalIdentifier = regEmail.trim();
+        } else if (regUserType === 'gated') {
           finalIdentifier = regEmail.trim();
         }
 
@@ -361,7 +362,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             matricNo: finalIdentifier,
             email: regEmail.trim(),
             password: regPassword,
-            department: regUserType === 'student' ? 'Computer Science' : regUserType === 'lecturer' ? 'Academic Faculty' : 'Campus Guest',
+            department: regUserType === 'student' ? 'Computer Science' : regUserType === 'lecturer' ? 'Academic Faculty' : regUserType === 'gated' ? 'Campus Security & Access' : 'Campus Guest',
             level: regUserType === 'student' ? 'ND I' : 'Guest/Staff',
             planName: 'No Plan Subscribed',
             durationLabel: '',
@@ -378,7 +379,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           userType: regUserType,
           matricNo: finalIdentifier,
           email: regEmail.trim(),
-          department: regUserType === 'student' ? 'Computer Science' : regUserType === 'lecturer' ? 'Academic Faculty' : 'Campus Guest',
+          department: regUserType === 'student' ? 'Computer Science' : regUserType === 'lecturer' ? 'Academic Faculty' : regUserType === 'gated' ? 'Campus Security & Access' : 'Campus Guest',
           level: regUserType === 'student' ? 'ND I' : 'Guest/Staff',
           phone: '08123456789',
           planName: 'No Plan Subscribed',
@@ -657,7 +658,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               <select
                 value={regUserType}
                 onChange={(e) => {
-                  setRegUserType(e.target.value as 'student' | 'lecturer' | 'visitor');
+                  setRegUserType(e.target.value as 'student' | 'lecturer' | 'visitor' | 'gated');
                   setErrorMessage(null);
                 }}
                 className="w-full px-3.5 py-2.5 bg-white border border-emerald-300 rounded-lg text-sm font-semibold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer shadow-xs"
@@ -665,60 +666,38 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                 <option value="student">Student (Polytechnic ND/HND Student)</option>
                 <option value="lecturer">Lecturer (Academic & Teaching Staff)</option>
                 <option value="visitor">Visitor (Campus Guest / Temporary Access)</option>
+                <option value="gated">Gated (Campus Pass / Gated Personnel)</option>
               </select>
               <p className="text-[11px] text-emerald-800">
-                {regUserType === 'student' && 'Requires Email, Matric No, and Password.'}
+                {regUserType === 'student' && 'Requires Student Email and Password.'}
                 {regUserType === 'lecturer' && 'Requires Institutional Email and Password.'}
                 {regUserType === 'visitor' && 'Quick guest registration: Email and Password only.'}
+                {regUserType === 'gated' && 'Requires Contact Email and Password.'}
               </p>
             </div>
 
             {/* CONDITIONAL FIELDS BASED ON USER TYPE */}
 
-            {/* A. If its STUDENT: collect full name, email, matric no, password & confirm */}
+            {/* A. If its STUDENT: collect student email, password & confirm */}
             {regUserType === 'student' && (
-              <>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
-                      Student Email
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
-                        <Mail className="w-4 h-4" />
-                      </div>
-                      <input
-                        type="email"
-                        required
-                        value={regEmail}
-                        onChange={(e) => setRegEmail(e.target.value)}
-                        placeholder="student@mapoly.edu.ng"
-                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                      />
-                    </div>
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
+                  Student Email
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
+                    <Mail className="w-4 h-4" />
                   </div>
-
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
-                      Matriculation Number
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
-                        <GraduationCap className="w-4 h-4" />
-                      </div>
-                      <input
-                        type="text"
-                        required
-                        value={regMatricNo}
-                        onChange={(e) => setRegMatricNo(e.target.value)}
-                        placeholder="e.g. 2024/ND/CMP/0142"
-                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-mono uppercase"
-                      />
-                    </div>
-                  </div>
+                  <input
+                    type="email"
+                    required
+                    value={regEmail}
+                    onChange={(e) => setRegEmail(e.target.value)}
+                    placeholder="student@mapoly.edu.ng"
+                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  />
                 </div>
-              </>
+              </div>
             )}
 
             {/* B. If its LECTURER: collect institutional email, password & confirm */}
@@ -771,6 +750,28 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                 <p className="text-[11px] text-emerald-800 mt-1">
                   We send your temporary access token to this email address.
                 </p>
+              </div>
+            )}
+
+            {/* D. If its GATED: collect contact email, password & confirm */}
+            {regUserType === 'gated' && (
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
+                  Contact Email
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <input
+                    type="email"
+                    required
+                    value={regEmail}
+                    onChange={(e) => setRegEmail(e.target.value)}
+                    placeholder="contact@company.com"
+                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  />
+                </div>
               </div>
             )}
 

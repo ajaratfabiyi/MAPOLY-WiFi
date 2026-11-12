@@ -17,7 +17,7 @@ export interface LinkedDevice {
 
 export interface UserSession {
   isLoggedIn: boolean;
-  userType: 'student' | 'lecturer' | 'visitor';
+  userType: 'student' | 'lecturer' | 'visitor' | 'gated';
   matricNo: string;
   email?: string;
   department?: string;
