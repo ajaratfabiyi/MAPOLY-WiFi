@@ -705,31 +705,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {/* ========================================================================= */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
-            {/* Banner when no active plan is subscribed */}
-            {(!session.daysLeft || session.daysLeft === 0 || session.planName.includes('No Plan')) && (
-              <div className="p-4 sm:p-5 bg-emerald-900 text-white rounded-2xl shadow-md border border-emerald-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-white text-emerald-950 font-bold text-[10px] uppercase tracking-wider border border-emerald-300">
-                      Action Required
-                    </span>
-                    <span className="text-xs text-emerald-200 font-mono">Bound MAC: {session.macAddress}</span>
-                  </div>
-                  <h4 className="text-base font-bold text-white">Purchase an Internet Pass to Connect</h4>
-                  <p className="text-xs text-emerald-100/90 max-w-xl">
-                    Choose from 2-Day, Weekly, Bi-Weekly, or Monthly plans to activate high-speed campus internet on this device.
-                  </p>
-                </div>
-                <button
-                  onClick={() => setActiveTab('buy-plan')}
-                  className="px-4 py-2.5 bg-white hover:bg-emerald-50 active:scale-[0.98] text-emerald-950 font-bold text-xs rounded-xl shadow-sm transition-all whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <ShoppingCart className="w-4 h-4 text-emerald-700" />
-                  <span>Browse & Buy Plans</span>
-                </button>
-              </div>
-            )}
-
             {/* Top Grid: Days Left & Auto-Renew Feature Banner */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Card 1: Days Left for Current Plan to Expire */}
@@ -1221,31 +1196,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {/* ========================================================================= */}
         {activeTab === 'buy-plan' && (
           <div className="space-y-6">
-            {/* Welcoming Banner for Newly Registered Users */}
-            {(!session.daysLeft || session.daysLeft === 0) && !selectedTargetDevice && (
-              <div className="p-4 sm:p-5 bg-white border-2 border-emerald-600 rounded-2xl shadow-sm flex items-start gap-3.5 animate-in fade-in duration-300">
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-700" />
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                      Registration Complete
-                    </span>
-                    <span className="text-xs text-emerald-800">
-                      Step 2 of 2: Activate Connection
-                    </span>
-                  </div>
-                  <h3 className="text-sm sm:text-base font-bold text-emerald-950 mt-1">
-                    Welcome to MAPOLY WiFi!
-                  </h3>
-                  <p className="text-xs text-emerald-800 mt-1 leading-relaxed">
-                    Your account has been registered and verified on the campus network. Please select any unlimited duration plan below (2-Day, Weekly, Bi-Weekly, or Monthly) to activate high-speed internet access on this device.
-                  </p>
-                </div>
-              </div>
-            )}
-
             {/* Target Device Banner if targeted from Manage Devices */}
             {selectedTargetDevice ? (
               <div className="p-4 bg-emerald-950 border-2 border-emerald-500 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-white shadow-md">
