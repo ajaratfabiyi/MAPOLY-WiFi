@@ -30,7 +30,10 @@ import { getCapturedDeviceInfo } from '../utils/deviceInfo';
 import { DeviceMacModal } from './DeviceMacModal';
 
 interface CaptiveAuthCardProps {
-  onLoginSuccess: (session: UserSession) => void;
+  onLoginSuccess: (
+    session: UserSession,
+    targetTab?: 'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings'
+  ) => void;
 }
 
 export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
@@ -81,23 +84,23 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
   const calculateStrength = () => {
     if (regPassword.length === 0) {
-      return { score: 0, text: 'Enter password', color: 'bg-slate-200', textClass: 'text-slate-400' };
+      return { score: 0, text: 'Enter password', color: 'bg-emerald-100', textClass: 'text-emerald-800/60' };
     }
     if (regPassword.length < 6) {
       return {
         score: 1,
         text: `Weak (${6 - regPassword.length} more chars needed)`,
-        color: 'bg-rose-500',
-        textClass: 'text-rose-600',
+        color: 'bg-emerald-300',
+        textClass: 'text-emerald-900 font-medium',
       };
     }
     if (hasLetters && hasNumbers && regPassword.length >= 8) {
-      return { score: 4, text: 'Strong Password', color: 'bg-emerald-600', textClass: 'text-emerald-700 font-bold' };
+      return { score: 4, text: 'Strong Password', color: 'bg-emerald-700', textClass: 'text-emerald-950 font-bold' };
     }
     if (hasLetters && hasNumbers) {
-      return { score: 3, text: 'Good Password', color: 'bg-emerald-500', textClass: 'text-emerald-600 font-semibold' };
+      return { score: 3, text: 'Good Password', color: 'bg-emerald-600', textClass: 'text-emerald-900 font-semibold' };
     }
-    return { score: 2, text: 'Moderate (6+ chars)', color: 'bg-amber-500', textClass: 'text-amber-600 font-medium' };
+    return { score: 2, text: 'Moderate (6+ chars)', color: 'bg-emerald-400', textClass: 'text-emerald-900 font-medium' };
   };
 
   const strength = calculateStrength();
@@ -399,7 +402,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           ],
         };
 
-        onLoginSuccess(newSession);
+        onLoginSuccess(newSession, 'buy-plan');
       }, 700);
     }, 700);
   };
@@ -481,14 +484,14 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200/80 overflow-hidden w-full">
+    <div className="bg-white rounded-2xl shadow-xl shadow-emerald-950/5 border border-emerald-200 overflow-hidden w-full text-emerald-950">
       {/* Top Banner Header */}
-      <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 text-white px-4 py-5 sm:px-8 sm:py-6 text-center">
+      <div className="bg-emerald-900 text-white px-4 py-5 sm:px-8 sm:py-6 text-center border-b border-emerald-800">
         <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold font-display tracking-tight text-white">
           Welcome to MAPOLY WiFi
         </h1>
         {/* Device MAC Capture Ribbon */}
-        <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 bg-emerald-950/60 backdrop-blur-xs border border-emerald-500/40 px-3 py-1.5 rounded-xl sm:rounded-full text-xs text-emerald-100 max-w-full">
+        <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 bg-emerald-950 border border-emerald-500/50 px-3 py-1.5 rounded-xl sm:rounded-full text-xs text-white max-w-full">
           <Radio className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span>Device MAC:</span>
           <span className="font-mono font-bold text-white tracking-wider break-all">{deviceInfo.macAddress}</span>
@@ -507,18 +510,18 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
       <div className="p-4 sm:p-6 md:p-8">
         {/* Error message alert */}
         {errorMessage && (
-          <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-3 text-rose-800 text-xs sm:text-sm animate-in fade-in duration-150">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div className="mb-5 p-3.5 bg-white border-2 border-emerald-600 rounded-xl flex items-start gap-3 text-emerald-950 text-xs sm:text-sm font-semibold animate-in fade-in duration-150 shadow-xs">
+            <AlertCircle className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {/* Loading / Connecting Status Overlay */}
         {isSubmitting && (
-          <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center">
+          <div className="mb-6 p-4 bg-emerald-50 border border-emerald-300 rounded-xl text-center">
             <div className="inline-block animate-spin rounded-full h-7 w-7 border-3 border-emerald-600 border-t-transparent mb-2"></div>
-            <p className="text-sm font-semibold text-emerald-900">{authStatusMessage}</p>
-            <p className="text-xs text-emerald-700 mt-1">Authenticating with MAPOLY RADIUS</p>
+            <p className="text-sm font-semibold text-emerald-950">{authStatusMessage}</p>
+            <p className="text-xs text-emerald-800 mt-1">Authenticating with MAPOLY RADIUS</p>
           </div>
         )}
 
@@ -527,12 +530,12 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           <form onSubmit={handleLoginSubmit} className="space-y-4">
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                <label className="text-xs font-bold uppercase tracking-wider text-emerald-950">
                   Matric No / Staff ID / Email / Gate Pass
                 </label>
               </div>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                   <User className="w-4 h-4" />
                 </div>
                 <input
@@ -541,26 +544,26 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   value={loginIdentifier}
                   onChange={(e) => setLoginIdentifier(e.target.value)}
                   placeholder="e.g. 2024/ND/CMP/0142, MAP/STAFF/0412, or email"
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono tracking-wide"
+                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-base sm:text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-mono tracking-wide"
                 />
               </div>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                <label className="text-xs font-bold uppercase tracking-wider text-emerald-950">
                   Password
                 </label>
                 <button
                   type="button"
                   onClick={() => alert('To reset your MAPOLY WiFi password, please visit the ICT Directorate.')}
-                  className="text-xs text-slate-500 hover:text-slate-800 hover:underline"
+                  className="text-xs text-emerald-700 hover:text-emerald-950 hover:underline"
                 >
                   Forgot password?
                 </button>
               </div>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                   <Lock className="w-4 h-4" />
                 </div>
                 <input
@@ -569,12 +572,12 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="w-full pl-10 pr-11 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-colors"
+                  className="w-full pl-10 pr-11 py-2.5 bg-white border border-emerald-300 rounded-xl text-base sm:text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => setShowLoginPassword(!showLoginPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-emerald-700 hover:text-emerald-950 cursor-pointer"
                   title={showLoginPassword ? 'Hide password' : 'Show password'}
                 >
                   {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -588,16 +591,16 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   type="checkbox"
                   checked={rememberDevice}
                   onChange={(e) => setRememberDevice(e.target.checked)}
-                  className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500"
+                  className="w-4 h-4 text-emerald-600 rounded border-emerald-300 focus:ring-emerald-500"
                 />
-                <span className="text-xs text-slate-600">Remember this device MAC</span>
+                <span className="text-xs text-emerald-800">Remember this device MAC</span>
               </label>
             </div>
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 group disabled:opacity-60 cursor-pointer"
+              className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-900/20 transition-all flex items-center justify-center gap-2 group disabled:opacity-60 cursor-pointer"
             >
               <Wifi className="w-4 h-4" />
               <span>Login</span>
@@ -605,8 +608,8 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             </button>
 
             {/* Seamless Switch to Sign Up without page reload */}
-            <div className="pt-4 border-t border-slate-100 text-center">
-              <p className="text-xs text-slate-600">
+            <div className="pt-4 border-t border-emerald-100 text-center">
+              <p className="text-xs text-emerald-800">
                 New user needing network access?{' '}
                 <button
                   type="button"
@@ -614,7 +617,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                     setAuthMode('signup');
                     setErrorMessage(null);
                   }}
-                  className="font-bold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="font-bold text-emerald-700 hover:text-emerald-950 hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   Create Account / Sign Up
                   <ArrowRight className="w-3 h-3" />
@@ -628,13 +631,13 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         {authMode === 'signup' && (
           <form onSubmit={handleSignUpSubmit} className="space-y-4">
             {/* 1. USER TYPE FIRST (WITH A DROP DOWN MENU) */}
-            <div className="p-3.5 bg-emerald-50/70 border border-emerald-200/90 rounded-xl space-y-1.5">
+            <div className="p-3.5 bg-emerald-50/70 border border-emerald-300 rounded-xl space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold uppercase tracking-wider text-emerald-950 flex items-center gap-1.5">
                   <BadgeCheck className="w-4 h-4 text-emerald-700" />
                   <span>Select User Type</span>
                 </label>
-                <span className="text-[11px] text-emerald-700 font-semibold uppercase">
+                <span className="text-[11px] text-emerald-800 font-bold uppercase">
                   {regUserType} Access
                 </span>
               </div>
@@ -644,7 +647,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   setRegUserType(e.target.value as 'student' | 'lecturer' | 'visitor' | 'gated');
                   setErrorMessage(null);
                 }}
-                className="w-full px-3.5 py-2.5 bg-white border border-emerald-300 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer shadow-xs"
+                className="w-full px-3.5 py-2.5 bg-white border border-emerald-300 rounded-lg text-sm font-semibold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer shadow-xs"
               >
                 <option value="student">Student (Polytechnic ND/HND Student)</option>
                 <option value="lecturer">Lecturer (Academic & Teaching Staff)</option>
@@ -665,11 +668,11 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             {regUserType === 'student' && (
               <>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
                     Full Name (Surname First)
                   </label>
                   <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                       <User className="w-4 h-4" />
                     </div>
                     <input
@@ -678,18 +681,18 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                       value={regFullName}
                       onChange={(e) => setRegFullName(e.target.value)}
                       placeholder="e.g. Fabiyi Ajarat"
-                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
                       Student Email
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                         <Mail className="w-4 h-4" />
                       </div>
                       <input
@@ -698,17 +701,17 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
                         placeholder="student@mapoly.edu.ng"
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
                       Matriculation Number
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                         <GraduationCap className="w-4 h-4" />
                       </div>
                       <input
@@ -717,7 +720,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                         value={regMatricNo}
                         onChange={(e) => setRegMatricNo(e.target.value)}
                         placeholder="e.g. 2024/ND/CMP/0142"
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono uppercase"
+                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-mono uppercase"
                       />
                     </div>
                   </div>
@@ -729,11 +732,11 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             {regUserType === 'lecturer' && (
               <>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
                     Full Name (with Title)
                   </label>
                   <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                       <User className="w-4 h-4" />
                     </div>
                     <input
@@ -742,18 +745,18 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                       value={regFullName}
                       onChange={(e) => setRegFullName(e.target.value)}
                       placeholder="e.g. Dr. Adeleke Babatunde"
-                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
                       Institutional Email
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                         <Mail className="w-4 h-4" />
                       </div>
                       <input
@@ -762,17 +765,17 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
                         placeholder="adeleke.b@mapoly.edu.ng"
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
                       Staff ID Number
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                         <Briefcase className="w-4 h-4" />
                       </div>
                       <input
@@ -781,7 +784,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                         value={regStaffId}
                         onChange={(e) => setRegStaffId(e.target.value)}
                         placeholder="e.g. MAP/STAFF/0412"
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono uppercase"
+                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-mono uppercase"
                       />
                     </div>
                   </div>
@@ -792,11 +795,11 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             {/* C. If its VISITOR: collect email and password & confirm */}
             {regUserType === 'visitor' && (
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
                   Visitor Email Address
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                     <Mail className="w-4 h-4" />
                   </div>
                   <input
@@ -805,10 +808,10 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
                     placeholder="visitor.guest@gmail.com"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                   />
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-[11px] text-emerald-800 mt-1">
                   We send your temporary access token to this email address.
                 </p>
               </div>
@@ -819,11 +822,11 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
                       Full Name / Organization
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                         <User className="w-4 h-4" />
                       </div>
                       <input
@@ -832,17 +835,17 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                         value={regFullName}
                         onChange={(e) => setRegFullName(e.target.value)}
                         placeholder="e.g. Kolawole & Partners"
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
                       Contact Email
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                         <Mail className="w-4 h-4" />
                       </div>
                       <input
@@ -851,18 +854,18 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
                         placeholder="contact@company.com"
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                       />
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
                     Gate Pass ID / Access Code
                   </label>
                   <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                       <Key className="w-4 h-4" />
                     </div>
                     <input
@@ -871,7 +874,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                       value={regGatePass}
                       onChange={(e) => setRegGatePass(e.target.value)}
                       placeholder="e.g. GATE-2026-9041"
-                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono uppercase"
+                      className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-mono uppercase"
                     />
                   </div>
                 </div>
@@ -882,7 +885,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <label className="text-xs font-bold uppercase tracking-wider text-emerald-950">
                     Password
                   </label>
                   <span className={`text-[11px] font-semibold ${strength.textClass}`}>
@@ -890,7 +893,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   </span>
                 </div>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                     <Lock className="w-4 h-4" />
                   </div>
                   <input
@@ -899,13 +902,13 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
                     placeholder="Min 6 characters"
-                    className="w-full pl-10 pr-11 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full pl-10 pr-11 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                   />
                   {/* PASSWORD PREVIEW BUTTON */}
                   <button
                     type="button"
                     onClick={() => setShowRegPassword(!showRegPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-emerald-700 hover:text-emerald-950 cursor-pointer"
                     title={showRegPassword ? 'Hide password' : 'Show password preview'}
                   >
                     {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -917,34 +920,34 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   <div className="grid grid-cols-4 gap-1 h-1.5">
                     <div
                       className={`h-full rounded-full transition-colors ${
-                        strength.score >= 1 ? strength.color : 'bg-slate-200'
+                        strength.score >= 1 ? strength.color : 'bg-emerald-100'
                       }`}
                     ></div>
                     <div
                       className={`h-full rounded-full transition-colors ${
-                        strength.score >= 2 ? strength.color : 'bg-slate-200'
+                        strength.score >= 2 ? strength.color : 'bg-emerald-100'
                       }`}
                     ></div>
                     <div
                       className={`h-full rounded-full transition-colors ${
-                        strength.score >= 3 ? strength.color : 'bg-slate-200'
+                        strength.score >= 3 ? strength.color : 'bg-emerald-100'
                       }`}
                     ></div>
                     <div
                       className={`h-full rounded-full transition-colors ${
-                        strength.score >= 4 ? strength.color : 'bg-slate-200'
+                        strength.score >= 4 ? strength.color : 'bg-emerald-100'
                       }`}
                     ></div>
                   </div>
 
                   <div className="flex items-center gap-1.5 text-[11px]">
                     {passwordLengthMet ? (
-                      <span className="text-emerald-700 flex items-center gap-1 font-semibold">
+                      <span className="text-emerald-800 flex items-center gap-1 font-bold">
                         <Check className="w-3 h-3 stroke-[3]" /> 6+ characters (requirement met)
                       </span>
                     ) : (
-                      <span className="text-slate-500 flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Min 6 characters required
+                      <span className="text-emerald-700 flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Min 6 characters required
                       </span>
                     )}
                   </div>
@@ -953,17 +956,17 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <label className="text-xs font-bold uppercase tracking-wider text-emerald-950">
                     Confirm Password
                   </label>
                   {passwordsMatch && (
-                    <span className="text-[11px] text-emerald-700 font-bold flex items-center gap-1">
+                    <span className="text-[11px] text-emerald-800 font-bold flex items-center gap-1">
                       <Check className="w-3 h-3 stroke-[3]" /> Matches
                     </span>
                   )}
                 </div>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                     <Lock className="w-4 h-4" />
                   </div>
                   <input
@@ -972,19 +975,19 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                     value={regConfirmPassword}
                     onChange={(e) => setRegConfirmPassword(e.target.value)}
                     placeholder="Re-enter password"
-                    className="w-full pl-10 pr-11 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full pl-10 pr-11 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                   />
                   {/* CONFIRM PASSWORD PREVIEW BUTTON */}
                   <button
                     type="button"
                     onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-emerald-700 hover:text-emerald-950 cursor-pointer"
                     title={showRegConfirmPassword ? 'Hide password' : 'Show password preview'}
                   >
                     {showRegConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-2">
+                <p className="text-[11px] text-emerald-800 mt-2">
                   Must exactly match your password above.
                 </p>
               </div>
@@ -993,16 +996,16 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 group disabled:opacity-60 cursor-pointer mt-2"
+              className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-900/20 transition-all flex items-center justify-center gap-2 group disabled:opacity-60 cursor-pointer mt-2"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Create {regUserType.charAt(0).toUpperCase() + regUserType.slice(1)} Account & Connect</span>
+              <span>Create {regUserType.charAt(0).toUpperCase() + regUserType.slice(1)} Account & Choose Plan</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </button>
 
             {/* Seamless Switch back to Login without page reload */}
-            <div className="pt-4 border-t border-slate-100 text-center">
-              <p className="text-xs text-slate-600">
+            <div className="pt-4 border-t border-emerald-100 text-center">
+              <p className="text-xs text-emerald-800">
                 Already have an account?{' '}
                 <button
                   type="button"
@@ -1010,7 +1013,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                     setAuthMode('login');
                     setErrorMessage(null);
                   }}
-                  className="font-bold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="font-bold text-emerald-700 hover:text-emerald-950 hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   Sign In Here
                   <ArrowRight className="w-3 h-3" />
@@ -1023,19 +1026,19 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         {/* FORM 3: VOUCHER PIN REDEMPTION */}
         {authMode === 'voucher' && (
           <form onSubmit={handleVoucherSubmit} className="space-y-4">
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between text-xs text-amber-900">
+            <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between text-xs text-emerald-950">
               <div className="flex items-center gap-2">
-                <Ticket className="w-4 h-4 text-amber-700 shrink-0" />
+                <Ticket className="w-4 h-4 text-emerald-700 shrink-0" />
                 <span>Physical scratch cards available at MAPOLY ICT Center & Poly Mart.</span>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
                 16-Digit Scratch Card Voucher PIN
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                   <KeyRound className="w-4 h-4" />
                 </div>
                 <input
@@ -1044,17 +1047,17 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   value={voucherPin}
                   onChange={(e) => setVoucherPin(e.target.value)}
                   placeholder="e.g. MAPOLY-8492-4910-3841"
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono tracking-wider"
+                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-mono tracking-wider"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1.5">
                 Matriculation / Staff ID / Email
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
                   <User className="w-4 h-4" />
                 </div>
                 <input
@@ -1063,7 +1066,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   value={voucherMatric}
                   onChange={(e) => setVoucherMatric(e.target.value)}
                   placeholder="e.g. 2024/HND/ELE/0088 or MAP/STAFF/0412"
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 uppercase font-mono"
+                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600 uppercase font-mono"
                 />
               </div>
             </div>
@@ -1071,15 +1074,15 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 group disabled:opacity-60 cursor-pointer"
+              className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-900/20 transition-all flex items-center justify-center gap-2 group disabled:opacity-60 cursor-pointer"
             >
               <Ticket className="w-4 h-4" />
               <span>Redeem Voucher & Activate Access</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </button>
 
-            <div className="pt-4 border-t border-slate-100 text-center">
-              <p className="text-xs text-slate-600">
+            <div className="pt-4 border-t border-emerald-100 text-center">
+              <p className="text-xs text-emerald-800">
                 Want to sign in with an account instead?{' '}
                 <button
                   type="button"
@@ -1087,7 +1090,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                     setAuthMode('login');
                     setErrorMessage(null);
                   }}
-                  className="font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
+                  className="font-bold text-emerald-700 hover:text-emerald-950 hover:underline cursor-pointer"
                 >
                   Return to Login
                 </button>

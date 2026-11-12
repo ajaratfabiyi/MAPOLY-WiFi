@@ -40,6 +40,7 @@ export default function App() {
 
   // Student Session State (starts logged out so the user sees "Welcome to MAPOLY WiFi" & login form first)
   const [session, setSession] = useState<UserSession>(defaultEmptySession);
+  const [dashboardTab, setDashboardTab] = useState<'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings'>('overview');
   const [notificationToast, setNotificationToast] = useState<string | null>(null);
 
   // Trigger Notification Toast
@@ -51,24 +52,33 @@ export default function App() {
   };
 
   // Handlers
-  const handleLoginSuccess = (newSession: UserSession) => {
+  const handleLoginSuccess = (
+    newSession: UserSession,
+    targetTab: 'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings' = 'overview'
+  ) => {
     setSession(newSession);
-    showToast(`Welcome ${newSession.fullName}! Connected to MAPOLY WiFi.`);
+    setDashboardTab(targetTab);
+    if (targetTab === 'buy-plan') {
+      showToast(`Registration complete, ${newSession.fullName}! Choose an internet pass to activate your access.`);
+    } else {
+      showToast(`Welcome ${newSession.fullName}! Connected to MAPOLY WiFi.`);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleLogout = () => {
     setSession(defaultEmptySession);
+    setDashboardTab('overview');
     showToast('You have disconnected from the MAPOLY WiFi network.');
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 selection:bg-emerald-500 selection:text-white">
+    <div className="min-h-screen bg-emerald-50/40 flex flex-col font-sans text-emerald-950 selection:bg-emerald-600 selection:text-white">
       {/* Toast Notification */}
       {notificationToast && (
-        <div className="fixed top-6 right-4 z-50 bg-emerald-950 text-emerald-100 border border-emerald-700/60 shadow-xl rounded-xl px-4 py-3 text-xs sm:text-sm flex items-center gap-2.5 animate-in fade-in slide-in-from-top-4 duration-200">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{notificationToast}</span>
+        <div className="fixed top-6 right-4 z-50 bg-emerald-900 text-white border-2 border-emerald-500 shadow-xl rounded-xl px-4 py-3 text-xs sm:text-sm flex items-center gap-2.5 animate-in fade-in slide-in-from-top-4 duration-200">
+          <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+          <span className="font-medium">{notificationToast}</span>
         </div>
       )}
 
@@ -88,6 +98,7 @@ export default function App() {
                   onLogout={handleLogout}
                   onUpdateSession={setSession}
                   showToast={showToast}
+                  initialTab={dashboardTab}
                 />
               ) : (
                 <CaptiveAuthCard
