@@ -72,11 +72,11 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-emerald-50/40 flex flex-col font-sans text-emerald-950 selection:bg-emerald-600 selection:text-white">
+    <div className="min-h-screen bg-brand-50/40 flex flex-col font-sans text-brand-950 selection:bg-[#F4364A] selection:text-white">
       {/* Toast Notification */}
       {notificationToast && (
-        <div className="fixed top-6 right-4 z-50 bg-emerald-900 text-white border-2 border-emerald-500 shadow-xl rounded-xl px-4 py-3 text-xs sm:text-sm flex items-center gap-2.5 animate-in fade-in slide-in-from-top-4 duration-200">
-          <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+        <div className="fixed top-6 right-4 z-50 bg-[#F4364A] text-white border-2 border-white shadow-xl rounded-xl px-4 py-3 text-xs sm:text-sm flex items-center gap-2.5 animate-in fade-in slide-in-from-top-4 duration-200">
+          <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
           <span className="font-medium">{notificationToast}</span>
         </div>
       )}

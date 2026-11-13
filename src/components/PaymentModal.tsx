@@ -249,39 +249,39 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-emerald-950/80 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto border border-emerald-200 my-auto transition-all relative text-emerald-950">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-brand-950/70 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto border border-brand-200 my-auto transition-all relative text-brand-950">
         {/* Paystack Header */}
-        <div className="bg-emerald-950 text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between border-b border-emerald-900">
+        <div className="bg-[#F4364A] text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between border-b border-brand-700">
           <div className="flex items-center gap-3">
             {/* Paystack Logo & Demo mode badge */}
             <div className="flex items-center gap-1.5 font-sans">
-              <span className="w-5 h-5 rounded-md bg-white flex items-center justify-center font-extrabold text-emerald-950 text-xs">
+              <span className="w-5 h-5 rounded-md bg-white flex items-center justify-center font-extrabold text-[#F4364A] text-xs">
                 P
               </span>
               <span className="font-extrabold tracking-tight text-white text-base">paystack</span>
             </div>
 
-            <span className="px-2 py-0.5 rounded-full bg-white text-emerald-950 text-[10px] font-extrabold tracking-wider uppercase">
+            <span className="px-2 py-0.5 rounded-full bg-white text-[#F4364A] text-[10px] font-extrabold tracking-wider uppercase">
               Demo Mode
             </span>
           </div>
 
           <button
             onClick={onClose}
-            className="text-white/80 hover:text-white transition-colors p-1 rounded-lg hover:bg-emerald-900 cursor-pointer"
+            className="text-white/80 hover:text-white transition-colors p-1 rounded-lg hover:bg-brand-700 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Demo Mode Notice Ribbon */}
-        <div className="bg-emerald-50 px-6 py-2 border-b border-emerald-200 flex items-center justify-between text-xs text-emerald-950 font-medium">
+        <div className="bg-brand-50 px-6 py-2 border-b border-brand-200 flex items-center justify-between text-xs text-brand-950 font-medium">
           <span className="flex items-center gap-1.5">
-            <Info className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            <Info className="w-3.5 h-3.5 text-[#F4364A] shrink-0" />
             <span>Paystack Test Environment · No real funds charged</span>
           </span>
-          <span className="text-[10px] font-mono text-emerald-800 hidden sm:inline">
+          <span className="text-[10px] font-mono text-brand-800 hidden sm:inline">
             pk_test_mapoly_wifi
           </span>
         </div>
@@ -290,37 +290,37 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         {show3DSecureModal && (
           <div className="absolute inset-0 z-50 bg-white p-6 sm:p-8 flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between pb-4 border-b border-emerald-200 mb-6">
+              <div className="flex items-center justify-between pb-4 border-b border-brand-200 mb-6">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-md bg-emerald-800 text-white flex items-center justify-center font-bold text-xs">
+                  <span className="w-6 h-6 rounded-md bg-[#F4364A] text-white flex items-center justify-center font-bold text-xs">
                     P
                   </span>
-                  <span className="font-bold text-emerald-950 text-sm">Paystack 3D Secure</span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-950 border border-emerald-300 text-[10px] font-bold uppercase">
+                  <span className="font-bold text-brand-950 text-sm">Paystack 3D Secure</span>
+                  <span className="px-2 py-0.5 rounded bg-brand-100 text-brand-950 border border-brand-300 text-[10px] font-bold uppercase">
                     Test OTP
                   </span>
                 </div>
                 <button
                   onClick={() => setShow3DSecureModal(false)}
-                  className="text-emerald-700 hover:text-emerald-950 cursor-pointer"
+                  className="text-[#F4364A] hover:text-brand-950 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="space-y-4">
-                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center">
-                  <span className="text-xs text-emerald-800 block mb-1">Authorizing Payment of</span>
-                  <span className="text-2xl font-extrabold font-display text-emerald-950">
+                <div className="p-4 bg-brand-50 border border-brand-200 rounded-xl text-center">
+                  <span className="text-xs text-brand-800 block mb-1">Authorizing Payment of</span>
+                  <span className="text-2xl font-extrabold font-display text-brand-950">
                     ₦{plan.priceNaira.toLocaleString()}
                   </span>
-                  <span className="text-xs text-emerald-800 block mt-1">
+                  <span className="text-xs text-brand-800 block mt-1">
                     To Moshood Abiola Polytechnic WiFi
                   </span>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-xs font-bold text-emerald-950">
+                  <label className="block text-xs font-bold text-brand-950">
                     Enter Sample One-Time Password (OTP)
                   </label>
                   <input
@@ -328,9 +328,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                     value={testOtp}
                     onChange={(e) => setTestOtp(e.target.value)}
                     placeholder="123456"
-                    className="w-full px-3.5 py-2.5 bg-white border border-emerald-300 rounded-xl text-center text-lg font-mono tracking-widest text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full px-3.5 py-2.5 bg-white border border-brand-300 rounded-xl text-center text-lg font-mono tracking-widest text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
                   />
-                  <p className="text-[11px] text-emerald-800 text-center">
+                  <p className="text-[11px] text-brand-800 text-center">
                     In Paystack Demo Mode, any 6-digit number or the default test code works.
                   </p>
                 </div>
@@ -341,7 +341,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               <button
                 type="button"
                 onClick={completePaymentFlow}
-                className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-900/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3 px-4 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white font-bold text-sm rounded-xl shadow-md shadow-brand-900/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>Authorize Test Payment (Success)</span>
@@ -353,7 +353,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   setShow3DSecureModal(false);
                   setErrorMessage('Test card payment cancelled by user in Paystack 3DS.');
                 }}
-                className="w-full py-2.5 text-xs text-emerald-800 hover:text-emerald-950 font-semibold cursor-pointer"
+                className="w-full py-2.5 text-xs text-brand-800 hover:text-brand-950 font-semibold cursor-pointer"
               >
                 Cancel Transaction
               </button>
@@ -365,71 +365,71 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           /* ========================================================================= */
           /* SUCCESS / OFFICIAL PAYSTACK VERIFIED RECEIPT VIEW */
           /* ========================================================================= */
-          <div className="p-6 sm:p-8 space-y-6 text-emerald-950">
+          <div className="p-6 sm:p-8 space-y-6 text-brand-950">
             <div className="text-center">
-              <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 mx-auto flex items-center justify-center mb-3 border border-emerald-300">
+              <div className="w-14 h-14 rounded-full bg-brand-100 text-[#F4364A] mx-auto flex items-center justify-center mb-3 border border-brand-300">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
-              <h3 className="text-xl font-bold font-display text-emerald-950">
+              <h3 className="text-xl font-bold font-display text-brand-950">
                 Payment Verified by Paystack
               </h3>
-              <p className="text-xs text-emerald-800 mt-1">
+              <p className="text-xs text-brand-800 mt-1">
                 Your device MAC address is now activated on the MAPOLY WiFi core gateway.
               </p>
             </div>
 
             {/* Paystack Receipt Summary Card */}
-            <div className="bg-emerald-50/50 border border-emerald-200 rounded-xl p-5 space-y-3 text-xs">
-              <div className="flex items-center justify-between pb-2 border-b border-emerald-200">
-                <span className="text-emerald-800">Paystack Reference:</span>
-                <span className="font-mono font-bold text-emerald-950">{receipt.reference}</span>
+            <div className="bg-brand-50/50 border border-brand-200 rounded-xl p-5 space-y-3 text-xs">
+              <div className="flex items-center justify-between pb-2 border-b border-brand-200">
+                <span className="text-brand-800">Paystack Reference:</span>
+                <span className="font-mono font-bold text-brand-950">{receipt.reference}</span>
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-emerald-200">
-                <span className="text-emerald-800">Subscribed Plan:</span>
-                <span className="font-semibold text-emerald-950">{receipt.planTitle} ({receipt.duration} Unlimited)</span>
+              <div className="flex items-center justify-between pb-2 border-b border-brand-200">
+                <span className="text-brand-800">Subscribed Plan:</span>
+                <span className="font-semibold text-brand-950">{receipt.planTitle} ({receipt.duration} Unlimited)</span>
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-emerald-200">
-                <span className="text-emerald-800">Student Matric No:</span>
-                <span className="font-mono font-bold text-emerald-950">{receipt.studentMatric}</span>
+              <div className="flex items-center justify-between pb-2 border-b border-brand-200">
+                <span className="text-brand-800">Student Matric No:</span>
+                <span className="font-mono font-bold text-brand-950">{receipt.studentMatric}</span>
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-emerald-200">
-                <span className="text-emerald-800">Bound Device:</span>
-                <span className="font-semibold text-emerald-950">{activeBindingDeviceName}</span>
+              <div className="flex items-center justify-between pb-2 border-b border-brand-200">
+                <span className="text-brand-800">Bound Device:</span>
+                <span className="font-semibold text-brand-950">{activeBindingDeviceName}</span>
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-emerald-200">
-                <span className="text-emerald-800">Bound Hardware MAC:</span>
-                <span className="font-mono font-bold text-emerald-900">{activeBindingMac}</span>
+              <div className="flex items-center justify-between pb-2 border-b border-brand-200">
+                <span className="text-brand-800">Bound Hardware MAC:</span>
+                <span className="font-mono font-bold text-brand-900">{activeBindingMac}</span>
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-emerald-200">
-                <span className="text-emerald-800">Amount Paid:</span>
-                <span className="font-bold text-emerald-700 text-sm">₦{receipt.amount.toLocaleString()}</span>
+              <div className="flex items-center justify-between pb-2 border-b border-brand-200">
+                <span className="text-brand-800">Amount Paid:</span>
+                <span className="font-bold text-[#F4364A] text-sm">₦{receipt.amount.toLocaleString()}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-emerald-800">Payment Channel:</span>
-                <span className="capitalize font-medium text-emerald-950">
+                <span className="text-brand-800">Payment Channel:</span>
+                <span className="capitalize font-medium text-brand-950">
                   Paystack {receipt.paymentMethod}
                 </span>
               </div>
             </div>
 
             {/* Wi-Fi Token PIN */}
-            <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl text-center">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900 block mb-1">
+            <div className="p-4 bg-brand-50 border border-brand-300 rounded-xl text-center">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-brand-900 block mb-1">
                 Your Unique Wi-Fi Access Token
               </span>
               <div className="flex items-center justify-center gap-2">
-                <span className="font-mono font-extrabold text-xl text-emerald-950 tracking-wider">
+                <span className="font-mono font-extrabold text-xl text-brand-950 tracking-wider">
                   {receipt.tokenPin}
                 </span>
                 <button
                   onClick={() => handleCopyToken(receipt.tokenPin)}
-                  className="p-1.5 hover:bg-emerald-200 rounded text-emerald-900 transition-colors cursor-pointer"
+                  className="p-1.5 hover:bg-brand-200 rounded text-brand-900 transition-colors cursor-pointer"
                   title="Copy Token"
                 >
-                  {copiedToken ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
+                  {copiedToken ? <Check className="w-4 h-4 text-[#F4364A]" /> : <Copy className="w-4 h-4" />}
                 </button>
               </div>
-              <p className="text-[11px] text-emerald-800 mt-1">
+              <p className="text-[11px] text-brand-800 mt-1">
                 Token is bound directly to your physical device MAC address.
               </p>
             </div>
@@ -437,14 +437,14 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             <div className="flex items-center gap-3">
               <button
                 onClick={() => window.print()}
-                className="flex-1 py-2.5 px-4 bg-white hover:bg-emerald-50 text-emerald-950 border border-emerald-300 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="flex-1 py-2.5 px-4 bg-white hover:bg-brand-50 text-brand-950 border border-brand-300 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <Printer className="w-4 h-4 text-emerald-700" />
+                <Printer className="w-4 h-4 text-[#F4364A]" />
                 <span>Print Receipt</span>
               </button>
               <button
                 onClick={onClose}
-                className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
+                className="flex-1 py-2.5 px-4 bg-[#F4364A] hover:bg-brand-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
               >
                 <span>Return to Dashboard</span>
                 <ArrowRight className="w-4 h-4" />
@@ -455,39 +455,39 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           /* ========================================================================= */
           /* PAYSTACK PAYMENT FORM VIEW */
           /* ========================================================================= */
-          <form onSubmit={handleProcessPayment} className="p-6 sm:p-8 space-y-5 text-emerald-950">
+          <form onSubmit={handleProcessPayment} className="p-6 sm:p-8 space-y-5 text-brand-950">
             {errorMessage && (
-              <div className="p-3 bg-white border-2 border-emerald-600 rounded-xl flex items-center gap-2 text-emerald-950 text-xs font-semibold shadow-xs">
-                <AlertCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+              <div className="p-3 bg-white border-2 border-[#F4364A] rounded-xl flex items-center gap-2 text-brand-950 text-xs font-semibold shadow-xs">
+                <AlertCircle className="w-4 h-4 text-[#F4364A] shrink-0" />
                 <span>{errorMessage}</span>
               </div>
             )}
 
             {/* Plan Preview Banner */}
-            <div className="p-4 bg-emerald-50/80 border border-emerald-300 rounded-xl flex items-center justify-between">
+            <div className="p-4 bg-brand-50/80 border border-brand-300 rounded-xl flex items-center justify-between">
               <div>
-                <span className="text-[11px] uppercase tracking-wider font-bold text-emerald-800 block">
+                <span className="text-[11px] uppercase tracking-wider font-bold text-brand-800 block">
                   MAPOLY Subscription
                 </span>
-                <h4 className="text-base font-bold text-emerald-950">{plan.title}</h4>
-                <p className="text-xs text-emerald-800/80 font-mono">
+                <h4 className="text-base font-bold text-brand-950">{plan.title}</h4>
+                <p className="text-xs text-brand-800/80 font-mono">
                   {plan.duration} · Unlimited High-Speed Campus Access
                 </p>
               </div>
               <div className="text-right">
-                <span className="text-2xl font-extrabold font-display text-emerald-950">
+                <span className="text-2xl font-extrabold font-display text-brand-950">
                   ₦{plan.priceNaira.toLocaleString()}
                 </span>
               </div>
             </div>
 
             {/* Bound Hardware MAC Notice */}
-            <div className="p-3 bg-emerald-50/40 border border-emerald-200 rounded-xl flex items-center justify-between text-xs">
+            <div className="p-3 bg-brand-50/40 border border-brand-200 rounded-xl flex items-center justify-between text-xs">
               <div>
-                <span className="text-emerald-800 block">Subscription Bound to Device:</span>
-                <span className="font-semibold text-emerald-950">{activeBindingDeviceName}</span>
+                <span className="text-brand-800 block">Subscription Bound to Device:</span>
+                <span className="font-semibold text-brand-950">{activeBindingDeviceName}</span>
               </div>
-              <span className="font-mono font-bold text-emerald-900">
+              <span className="font-mono font-bold text-brand-900">
                 {activeBindingMac}
               </span>
             </div>
@@ -495,7 +495,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             {/* Student Info Inputs */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-brand-950 mb-1">
                   Matric No / ID
                 </label>
                 <input
@@ -504,11 +504,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   value={matricNo}
                   onChange={(e) => setMatricNo(e.target.value)}
                   placeholder="e.g. 2024/ND/CMP/0142"
-                  className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-lg text-xs font-mono uppercase text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs font-mono uppercase text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-brand-950 mb-1">
                   Student Email
                 </label>
                 <input
@@ -517,7 +517,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="student@mapoly.edu.ng"
-                  className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-lg text-xs text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
                 />
               </div>
             </div>
@@ -525,10 +525,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             {/* Paystack Channel Selector */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-emerald-950">
+                <label className="text-xs font-bold uppercase tracking-wider text-brand-950">
                   Paystack Payment Channel
                 </label>
-                <span className="text-[10px] text-emerald-700">Select preferred method</span>
+                <span className="text-[10px] text-[#F4364A] font-semibold">Select preferred method</span>
               </div>
 
               <div className="grid grid-cols-3 gap-2">
@@ -537,11 +537,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   onClick={() => setPaymentMethod('card')}
                   className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
                     paymentMethod === 'card'
-                      ? 'border-emerald-600 bg-emerald-100/70 text-emerald-950 ring-2 ring-emerald-500 font-bold'
-                      : 'border-emerald-200 bg-white text-emerald-800 hover:border-emerald-300'
+                      ? 'border-[#F4364A] bg-brand-100/70 text-brand-950 ring-2 ring-[#F4364A] font-bold'
+                      : 'border-brand-200 bg-white text-brand-800 hover:border-brand-300'
                   }`}
                 >
-                  <CreditCard className="w-4 h-4 mx-auto mb-1 text-emerald-700" />
+                  <CreditCard className="w-4 h-4 mx-auto mb-1 text-[#F4364A]" />
                   <span className="text-xs block">Pay with Card</span>
                 </button>
 
@@ -550,11 +550,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   onClick={() => setPaymentMethod('transfer')}
                   className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
                     paymentMethod === 'transfer'
-                      ? 'border-emerald-600 bg-emerald-100/70 text-emerald-950 ring-2 ring-emerald-500 font-bold'
-                      : 'border-emerald-200 bg-white text-emerald-800 hover:border-emerald-300'
+                      ? 'border-[#F4364A] bg-brand-100/70 text-brand-950 ring-2 ring-[#F4364A] font-bold'
+                      : 'border-brand-200 bg-white text-brand-800 hover:border-brand-300'
                   }`}
                 >
-                  <Building2 className="w-4 h-4 mx-auto mb-1 text-emerald-700" />
+                  <Building2 className="w-4 h-4 mx-auto mb-1 text-[#F4364A]" />
                   <span className="text-xs block">Pay with Transfer</span>
                 </button>
 
@@ -563,11 +563,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   onClick={() => setPaymentMethod('ussd')}
                   className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
                     paymentMethod === 'ussd'
-                      ? 'border-emerald-600 bg-emerald-100/70 text-emerald-950 ring-2 ring-emerald-500 font-bold'
-                      : 'border-emerald-200 bg-white text-emerald-800 hover:border-emerald-300'
+                      ? 'border-[#F4364A] bg-brand-100/70 text-brand-950 ring-2 ring-[#F4364A] font-bold'
+                      : 'border-brand-200 bg-white text-brand-800 hover:border-brand-300'
                   }`}
                 >
-                  <PhoneCall className="w-4 h-4 mx-auto mb-1 text-emerald-700" />
+                  <PhoneCall className="w-4 h-4 mx-auto mb-1 text-[#F4364A]" />
                   <span className="text-xs block">Pay with USSD</span>
                 </button>
               </div>
@@ -575,53 +575,53 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
             {/* CHANNEL 1: PAYSTACK TEST CARD */}
             {paymentMethod === 'card' && (
-              <div className="space-y-3 bg-emerald-50/40 p-4 rounded-xl border border-emerald-200">
+              <div className="space-y-3 bg-brand-50/40 p-4 rounded-xl border border-brand-200">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-emerald-950">Paystack Demo Card</span>
+                  <span className="font-semibold text-brand-950">Paystack Demo Card</span>
                   <button
                     type="button"
                     onClick={handleUsePaystackSuccessTestCard}
-                    className="text-[11px] text-emerald-700 hover:text-emerald-900 hover:underline font-bold cursor-pointer"
+                    className="text-[11px] text-[#F4364A] hover:text-brand-900 hover:underline font-bold cursor-pointer"
                   >
                     Reset Test Card
                   </button>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] text-emerald-800 mb-1">Card Number</label>
+                  <label className="block text-[11px] text-brand-800 mb-1">Card Number</label>
                   <input
                     type="text"
                     value={cardNumber}
                     onChange={(e) => setCardNumber(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-lg text-xs font-mono text-emerald-950 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs font-mono text-brand-950 focus:outline-none focus:ring-1 focus:ring-[#F4364A]"
                     placeholder="4084 0840 0840 0840"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[11px] text-emerald-800 mb-1">Expiry Date</label>
+                    <label className="block text-[11px] text-brand-800 mb-1">Expiry Date</label>
                     <input
                       type="text"
                       value={cardExpiry}
                       onChange={(e) => setCardExpiry(e.target.value)}
-                      className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-lg text-xs font-mono text-emerald-950 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs font-mono text-brand-950 focus:outline-none focus:ring-1 focus:ring-[#F4364A]"
                       placeholder="MM/YY"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-emerald-800 mb-1">CVV</label>
+                    <label className="block text-[11px] text-brand-800 mb-1">CVV</label>
                     <input
                       type="password"
                       value={cardCvv}
                       onChange={(e) => setCardCvv(e.target.value)}
-                      className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-lg text-xs font-mono text-emerald-950 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs font-mono text-brand-950 focus:outline-none focus:ring-1 focus:ring-[#F4364A]"
                       placeholder="408"
                     />
                   </div>
                 </div>
 
-                <p className="text-[10px] text-emerald-800">
+                <p className="text-[10px] text-brand-800">
                   Using Paystack official demo card. Clicking pay will simulate Paystack 3DS authorization.
                 </p>
               </div>
@@ -629,33 +629,33 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
             {/* CHANNEL 2: PAYSTACK VIRTUAL BANK TRANSFER */}
             {paymentMethod === 'transfer' && (
-              <div className="bg-emerald-50/40 p-4 rounded-xl border border-emerald-200 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between text-emerald-800">
+              <div className="bg-brand-50/40 p-4 rounded-xl border border-brand-200 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between text-brand-800">
                   <span>Bank:</span>
-                  <span className="font-bold text-emerald-950">{paystackVirtualAccount.bankName}</span>
+                  <span className="font-bold text-brand-950">{paystackVirtualAccount.bankName}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-emerald-800">Dedicated Account No:</span>
+                  <span className="text-brand-800">Dedicated Account No:</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="font-mono font-extrabold text-sm text-emerald-900">
+                    <span className="font-mono font-extrabold text-sm text-brand-900">
                       {paystackVirtualAccount.accountNumber}
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyAccount}
-                      className="p-1 hover:bg-emerald-200 rounded text-emerald-800 cursor-pointer"
+                      className="p-1 hover:bg-brand-200 rounded text-brand-800 cursor-pointer"
                     >
-                      {copiedAccount ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedAccount ? <Check className="w-3.5 h-3.5 text-[#F4364A]" /> : <Copy className="w-3.5 h-3.5" />}
                     </button>
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-emerald-800">
+                <div className="flex items-center justify-between text-brand-800">
                   <span>Beneficiary:</span>
-                  <span className="font-semibold text-emerald-950 truncate">
+                  <span className="font-semibold text-brand-950 truncate">
                     {paystackVirtualAccount.accountName}
                   </span>
                 </div>
-                <div className="p-2.5 bg-emerald-100/70 border border-emerald-300 rounded-lg text-[11px] text-emerald-950">
+                <div className="p-2.5 bg-brand-100/70 border border-brand-300 rounded-lg text-[11px] text-brand-950">
                   In Demo Mode: Click the button below to simulate instantaneous bank transfer confirmation from Paystack.
                 </div>
               </div>
@@ -663,13 +663,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
             {/* CHANNEL 3: PAYSTACK USSD */}
             {paymentMethod === 'ussd' && (
-              <div className="bg-emerald-50/40 p-4 rounded-xl border border-emerald-200 space-y-3 text-xs">
+              <div className="bg-brand-50/40 p-4 rounded-xl border border-brand-200 space-y-3 text-xs">
                 <div>
-                  <label className="block text-[11px] text-emerald-800 mb-1">Choose Bank</label>
+                  <label className="block text-[11px] text-brand-800 mb-1">Choose Bank</label>
                   <select
                     value={ussdBank}
                     onChange={(e) => setUssdBank(e.target.value as any)}
-                    className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-lg text-xs text-emerald-950 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs text-brand-950 focus:outline-none focus:ring-1 focus:ring-[#F4364A]"
                   >
                     <option value="gtb">Guaranty Trust Bank (*737*...#)</option>
                     <option value="zenith">Zenith Bank (*966*...#)</option>
@@ -678,9 +678,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   </select>
                 </div>
 
-                <div className="p-3 bg-white border border-emerald-200 rounded-lg text-center">
-                  <span className="text-[11px] text-emerald-800 block mb-1">Paystack USSD Code</span>
-                  <span className="font-mono font-bold text-sm text-emerald-900">
+                <div className="p-3 bg-white border border-brand-200 rounded-lg text-center">
+                  <span className="text-[11px] text-brand-800 block mb-1">Paystack USSD Code</span>
+                  <span className="font-mono font-bold text-sm text-brand-900">
                     {ussdBank === 'gtb' && `*737*33*4*${plan.priceNaira}#`}
                     {ussdBank === 'zenith' && `*966*00*55*${plan.priceNaira}#`}
                     {ussdBank === 'access' && `*901*000*22*${plan.priceNaira}#`}
@@ -694,7 +694,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             <button
               type="submit"
               disabled={isProcessing}
-              className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-emerald-900/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full py-3 px-4 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-900/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {isProcessing ? (
                 <>

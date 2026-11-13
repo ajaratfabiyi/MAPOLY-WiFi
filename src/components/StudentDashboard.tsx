@@ -39,6 +39,7 @@ import { UserSession, LinkedDevice, DataPlan, PaymentReceipt } from '../types';
 import { DATA_PLANS } from '../data/mockData';
 import { PaymentModal } from './PaymentModal';
 import { DeviceMacModal } from './DeviceMacModal';
+import { BrandLogo } from './BrandLogo';
 
 interface StudentDashboardProps {
   session: UserSession;
@@ -70,6 +71,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [selectedPlanForPayment, setSelectedPlanForPayment] = useState<DataPlan | null>(null);
   const [selectedTargetDevice, setSelectedTargetDevice] = useState<LinkedDevice | null>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+
+  // Gated users have free access and never buy plans
+  const canBuyPlans = session.userType !== 'gated';
   const [showMacModal, setShowMacModal] = useState(false);
 
   // New device modal / form state
@@ -139,23 +143,23 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
   const calculatePasswordStrength = () => {
     if (newPassword.length === 0) {
-      return { score: 0, text: 'Enter new password', color: 'bg-emerald-100', textClass: 'text-emerald-800/60' };
+      return { score: 0, text: 'Enter new password', color: 'bg-brand-100', textClass: 'text-brand-800/60' };
     }
     if (newPassword.length < 6) {
       return {
         score: 1,
         text: `Too Short (${6 - newPassword.length} more chars needed)`,
-        color: 'bg-emerald-300',
-        textClass: 'text-emerald-900 font-medium',
+        color: 'bg-brand-300',
+        textClass: 'text-brand-900 font-medium',
       };
     }
     if (hasLetters && hasNumbers && newPassword.length >= 8) {
-      return { score: 4, text: 'Strong Password', color: 'bg-emerald-700', textClass: 'text-emerald-950 font-bold' };
+      return { score: 4, text: 'Strong Password', color: 'bg-brand-700', textClass: 'text-brand-950 font-bold' };
     }
     if (hasLetters && hasNumbers) {
-      return { score: 3, text: 'Good Password', color: 'bg-emerald-600', textClass: 'text-emerald-900 font-semibold' };
+      return { score: 3, text: 'Good Password', color: 'bg-[#F4364A]', textClass: 'text-brand-900 font-semibold' };
     }
-    return { score: 2, text: 'Fair (6+ chars)', color: 'bg-emerald-400', textClass: 'text-emerald-900 font-medium' };
+    return { score: 2, text: 'Fair (6+ chars)', color: 'bg-brand-400', textClass: 'text-brand-900 font-medium' };
   };
 
   const strength = calculatePasswordStrength();
@@ -335,38 +339,38 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-xl shadow-emerald-950/5 border border-emerald-200 overflow-hidden w-full mx-auto my-3 sm:my-6 flex flex-col md:flex-row min-h-[640px] relative text-emerald-950">
+    <div className="bg-white rounded-2xl shadow-xl shadow-brand-950/10 border border-brand-200 overflow-hidden w-full mx-auto my-3 sm:my-6 flex flex-col md:flex-row min-h-[640px] relative text-brand-950">
       {/* ========================================================================= */}
       {/* MOBILE TOP BAR (md:hidden) */}
       {/* ========================================================================= */}
-      <div className="md:hidden flex items-center justify-between p-3.5 bg-emerald-950 text-white border-b border-emerald-900 shrink-0">
+      <div className="md:hidden flex items-center justify-between p-3.5 bg-[#F4364A] text-white border-b border-brand-700 shrink-0">
         <button
           type="button"
           onClick={() => setIsMobileSidebarOpen(true)}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 active:scale-95 text-white text-xs font-bold border border-emerald-700/80 cursor-pointer shadow-xs transition-all"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-brand-700/80 hover:bg-brand-800 active:scale-95 text-white text-xs font-bold border border-white/25 cursor-pointer shadow-xs transition-all"
           aria-label="Open sidebar menu"
         >
-          <Menu className="w-4 h-4 text-emerald-300" />
+          <Menu className="w-4 h-4 text-white" />
           <span>Menu</span>
         </button>
 
-        <div className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <div className="flex items-center gap-2">
+          <BrandLogo className="w-6 h-6 shadow-xs shrink-0" />
           <span className="font-display font-extrabold text-sm tracking-tight text-white">
-            MAPOLY<span className="text-emerald-300">WiFi</span>
+            MAPOLY<span className="text-brand-100">WiFi</span>
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-            session.daysLeft > 0 ? 'bg-emerald-800 text-white border border-emerald-600' : 'bg-white text-emerald-950 border border-emerald-300'
+            session.daysLeft > 0 ? 'bg-brand-700 text-white border border-white/30' : 'bg-white text-[#F4364A] border border-white'
           }`}>
             {session.daysLeft > 0 ? `${session.daysLeft}d left` : 'No plan'}
           </span>
           <button
             type="button"
             onClick={() => setIsMobileSidebarOpen(true)}
-            className="w-8 h-8 rounded-lg bg-emerald-800 text-white border border-emerald-600 flex items-center justify-center font-bold text-xs cursor-pointer"
+            className="w-8 h-8 rounded-lg bg-white text-[#F4364A] border border-white flex items-center justify-center font-extrabold text-xs cursor-pointer"
             title="Open account menu"
           >
             {(session.email || 'M').charAt(0).toUpperCase()}
@@ -381,27 +385,25 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         <div className="md:hidden fixed inset-0 z-50 flex animate-in fade-in duration-200">
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-emerald-950/80 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-brand-950/70 backdrop-blur-xs transition-opacity"
             onClick={() => setIsMobileSidebarOpen(false)}
           />
 
           {/* Drawer Panel */}
-          <aside className="relative z-50 w-72 sm:w-80 bg-emerald-950 text-white flex flex-col justify-between p-5 shadow-2xl border-r border-emerald-900 h-full overflow-y-auto animate-in slide-in-from-left duration-200">
+          <aside className="relative z-50 w-72 sm:w-80 bg-[#F4364A] text-white flex flex-col justify-between p-5 shadow-2xl border-r border-brand-700 h-full overflow-y-auto animate-in slide-in-from-left duration-200">
             <div className="space-y-5">
               {/* Drawer Header */}
-              <div className="flex items-center justify-between pb-3.5 border-b border-emerald-900">
-                <div className="flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-lg bg-white flex items-center justify-center text-emerald-950 font-bold text-xs">
-                    <Wifi className="w-4 h-4 stroke-[2.5]" />
-                  </span>
+              <div className="flex items-center justify-between pb-3.5 border-b border-white/25">
+                <div className="flex items-center gap-2.5">
+                  <BrandLogo className="w-7 h-7 shadow-xs shrink-0" />
                   <span className="font-display font-extrabold text-sm text-white">
-                    MAPOLY<span className="text-emerald-300">WiFi</span>
+                    MAPOLY<span className="text-brand-100">WiFi</span>
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsMobileSidebarOpen(false)}
-                  className="p-1.5 rounded-lg text-emerald-200 hover:text-white hover:bg-emerald-900 cursor-pointer"
+                  className="p-1.5 rounded-lg text-white/90 hover:text-white hover:bg-brand-700 cursor-pointer"
                   aria-label="Close sidebar menu"
                 >
                   <X className="w-5 h-5" />
@@ -409,14 +411,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </div>
 
               {/* Student Identity Card */}
-              <div className="flex items-center gap-3 p-3 bg-emerald-900/80 rounded-xl border border-emerald-800">
-                <div className="w-11 h-11 rounded-xl bg-white text-emerald-950 flex items-center justify-center font-extrabold text-lg shrink-0">
+              <div className="flex items-center gap-3 p-3 bg-brand-700/75 rounded-xl border border-white/25">
+                <div className="w-11 h-11 rounded-xl bg-white text-[#F4364A] flex items-center justify-center font-extrabold text-lg shrink-0">
                   {(session.email || 'M').charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-white truncate">{session.email}</h3>
-                  <p className="text-[11px] font-mono text-emerald-200 truncate">{session.matricNo}</p>
-                  <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-800 text-white font-semibold uppercase text-[9px] tracking-wider border border-emerald-700 mt-0.5">
+                  <p className="text-[11px] font-mono text-white/85 truncate">{session.matricNo}</p>
+                  <span className="inline-block px-1.5 py-0.5 rounded bg-white text-[#F4364A] font-bold uppercase text-[9px] tracking-wider mt-0.5">
                     {session.userType || 'student'}
                   </span>
                 </div>
@@ -424,7 +426,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
               {/* Navigation Menu in Drawer */}
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-2 px-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-white/85 mb-2 px-1">
                   Sidebar Menu
                 </p>
                 <nav className="space-y-1.5">
@@ -435,8 +437,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     }}
                     className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
                       activeTab === 'overview'
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-emerald-100 hover:text-white hover:bg-emerald-900'
+                        ? 'bg-white text-[#F4364A] font-bold shadow-sm'
+                        : 'text-white/95 hover:text-white hover:bg-brand-700/75'
                     }`}
                   >
                     <Radio className="w-4 h-4 shrink-0" />
@@ -450,40 +452,48 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     }}
                     className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
                       activeTab === 'manage-devices'
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-emerald-100 hover:text-white hover:bg-emerald-900'
+                        ? 'bg-white text-[#F4364A] font-bold shadow-sm'
+                        : 'text-white/95 hover:text-white hover:bg-brand-700/75'
                     }`}
                   >
                     <span className="flex items-center gap-3 truncate">
                       <Laptop className="w-4 h-4 shrink-0" />
                       <span className="truncate">Manage Devices</span>
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-emerald-900 text-white font-mono text-[10px] font-bold border border-emerald-700 shrink-0">
+                    <span className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold shrink-0 ${
+                      activeTab === 'manage-devices'
+                        ? 'bg-[#F4364A] text-white'
+                        : 'bg-brand-700 text-white border border-white/25'
+                    }`}>
                       {session.linkedDevices?.length || 1}/{session.maxDevices || 2}
                     </span>
                   </button>
 
-                  <button
+                  {canBuyPlans && (<button
                     onClick={() => {
                       setActiveTab('buy-plan');
                       setIsMobileSidebarOpen(false);
                     }}
                     className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
                       activeTab === 'buy-plan'
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-emerald-100 hover:text-white hover:bg-emerald-900'
+                        ? 'bg-white text-[#F4364A] font-bold shadow-sm'
+                        : 'text-white/95 hover:text-white hover:bg-brand-700/75'
                     }`}
                   >
                     <span className="flex items-center gap-3 truncate">
                       <ShoppingCart className="w-4 h-4 shrink-0" />
                       <span className="truncate">Buy Internet Plan</span>
                     </span>
-                    {(!session.daysLeft || session.daysLeft === 0) && (
-                      <span className="px-1.5 py-0.5 rounded bg-white text-emerald-950 font-extrabold text-[9px] uppercase shrink-0 border border-emerald-300">
+                    {canBuyPlans && (!session.daysLeft || session.daysLeft === 0) && (
+                      <span className={`px-1.5 py-0.5 rounded font-extrabold text-[9px] uppercase shrink-0 ${
+                        activeTab === 'buy-plan'
+                          ? 'bg-[#F4364A] text-white'
+                          : 'bg-white text-[#F4364A]'
+                      }`}>
                         Required
                       </span>
                     )}
-                  </button>
+                  </button>)}
 
                   <button
                     onClick={() => {
@@ -492,8 +502,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     }}
                     className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
                       activeTab === 'profile'
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-emerald-100 hover:text-white hover:bg-emerald-900'
+                        ? 'bg-white text-[#F4364A] font-bold shadow-sm'
+                        : 'text-white/95 hover:text-white hover:bg-brand-700/75'
                     }`}
                   >
                     <User className="w-4 h-4 shrink-0" />
@@ -507,8 +517,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     }}
                     className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
                       activeTab === 'settings'
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-emerald-100 hover:text-white hover:bg-emerald-900'
+                        ? 'bg-white text-[#F4364A] font-bold shadow-sm'
+                        : 'text-white/95 hover:text-white hover:bg-brand-700/75'
                     }`}
                   >
                     <SettingsIcon className="w-4 h-4 shrink-0" />
@@ -518,28 +528,28 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </div>
 
               {/* Hardware MAC & Expiry Card in Drawer */}
-              <div className="p-3.5 bg-emerald-900/90 rounded-xl border border-emerald-800 text-xs space-y-2">
-                <div className="flex items-center justify-between text-[11px] text-emerald-200">
+              <div className="p-3.5 bg-brand-700/75 rounded-xl border border-white/25 text-xs space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-white/90">
                   <span>Active Subscription</span>
                   <span className="font-bold text-white">
                     {session.daysLeft > 0 ? `${session.daysLeft}d left` : 'No plan'}
                   </span>
                 </div>
                 <p className="font-semibold text-white truncate text-xs">{session.planName}</p>
-                <div className="pt-1 border-t border-emerald-800 text-[10px]">
-                  <span className="font-mono text-emerald-200 truncate block">MAC: {session.macAddress}</span>
+                <div className="pt-1 border-t border-white/20 text-[10px]">
+                  <span className="font-mono text-white/90 truncate block">MAC: {session.macAddress}</span>
                 </div>
               </div>
             </div>
 
             {/* Bottom Sign Out Button in Drawer */}
-            <div className="pt-4 mt-6 border-t border-emerald-900">
+            <div className="pt-4 mt-6 border-t border-white/25">
               <button
                 onClick={() => {
                   setIsMobileSidebarOpen(false);
                   onLogout();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-bold text-white bg-emerald-900 hover:bg-emerald-800 border border-emerald-700 rounded-xl transition-all cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-bold text-[#F4364A] bg-white hover:bg-brand-50 rounded-xl transition-all cursor-pointer shadow-xs"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Sign Out</span>
@@ -552,17 +562,25 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       {/* ========================================================================= */}
       {/* DESKTOP SIDEBAR MENU (md:flex md:w-64) */}
       {/* ========================================================================= */}
-      <aside className="hidden md:flex md:w-64 bg-emerald-950 text-white flex-col justify-between shrink-0 border-r border-emerald-900 p-5 sm:p-6 transition-all">
+      <aside className="hidden md:flex md:w-64 bg-[#F4364A] text-white flex-col justify-between shrink-0 border-r border-brand-700 p-5 sm:p-6 transition-all">
         <div className="space-y-6">
+          {/* Brand Logo Header */}
+          <div className="flex items-center gap-2.5 pb-4 border-b border-white/25">
+            <BrandLogo className="w-8 h-8 shadow-xs shrink-0" />
+            <span className="font-display font-extrabold text-base tracking-tight text-white">
+              MAPOLY<span className="text-brand-100">WiFi</span>
+            </span>
+          </div>
+
           {/* User profile snippet at top of sidebar */}
-          <div className="flex items-center gap-3 pb-5 border-b border-emerald-900">
-            <div className="w-10 h-10 rounded-xl bg-white text-emerald-950 flex items-center justify-center font-extrabold text-base shrink-0">
+          <div className="flex items-center gap-3 pb-5 border-b border-white/25">
+            <div className="w-10 h-10 rounded-xl bg-white text-[#F4364A] flex items-center justify-center font-extrabold text-base shrink-0">
               {(session.email || 'M').charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
               <h3 className="text-sm font-bold text-white truncate">{session.email}</h3>
-              <p className="text-[11px] font-mono text-emerald-200 truncate">{session.matricNo}</p>
-              <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-800 text-white font-semibold uppercase text-[9px] tracking-wider border border-emerald-700 mt-0.5">
+              <p className="text-[11px] font-mono text-white/85 truncate">{session.matricNo}</p>
+              <span className="inline-block px-1.5 py-0.5 rounded bg-white text-[#F4364A] font-bold uppercase text-[9px] tracking-wider mt-0.5">
                 {session.userType || 'student'}
               </span>
             </div>
@@ -570,7 +588,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
           {/* Navigation Menu in Sidebar */}
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-2 px-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-white/85 mb-2 px-2">
               Menu
             </p>
             <nav className="space-y-1.5">
@@ -578,8 +596,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 onClick={() => setActiveTab('overview')}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
                   activeTab === 'overview'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-emerald-100 hover:text-white hover:bg-emerald-900'
+                    ? 'bg-white text-[#F4364A] font-bold shadow-sm'
+                    : 'text-white/95 hover:text-white hover:bg-brand-700/75'
                 }`}
               >
                 <Radio className="w-4 h-4 shrink-0" />
@@ -590,40 +608,48 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 onClick={() => setActiveTab('manage-devices')}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
                   activeTab === 'manage-devices'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-emerald-100 hover:text-white hover:bg-emerald-900'
+                    ? 'bg-white text-[#F4364A] font-bold shadow-sm'
+                    : 'text-white/95 hover:text-white hover:bg-brand-700/75'
                 }`}
               >
                 <Laptop className="w-4 h-4 shrink-0" />
                 <span className="truncate">Manage Devices</span>
-                <span className="ml-auto px-1.5 py-0.5 rounded bg-emerald-900 text-white font-mono text-[10px] font-bold border border-emerald-700">
+                <span className={`ml-auto px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${
+                  activeTab === 'manage-devices'
+                    ? 'bg-[#F4364A] text-white'
+                    : 'bg-brand-700 text-white border border-white/25'
+                }`}>
                   {session.linkedDevices?.length || 1}/{session.maxDevices || 2}
                 </span>
               </button>
 
-              <button
+              {canBuyPlans && (<button
                 onClick={() => setActiveTab('buy-plan')}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
                   activeTab === 'buy-plan'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-emerald-100 hover:text-white hover:bg-emerald-900'
+                    ? 'bg-white text-[#F4364A] font-bold shadow-sm'
+                    : 'text-white/95 hover:text-white hover:bg-brand-700/75'
                 }`}
               >
                 <ShoppingCart className="w-4 h-4 shrink-0" />
                 <span className="truncate">Buy Internet Plan</span>
-                {(!session.daysLeft || session.daysLeft === 0) && (
-                  <span className="ml-auto px-1.5 py-0.5 rounded bg-white text-emerald-950 font-extrabold text-[9px] uppercase border border-emerald-300">
+                {canBuyPlans && (!session.daysLeft || session.daysLeft === 0) && (
+                  <span className={`ml-auto px-1.5 py-0.5 rounded font-extrabold text-[9px] uppercase ${
+                    activeTab === 'buy-plan'
+                      ? 'bg-[#F4364A] text-white'
+                      : 'bg-white text-[#F4364A]'
+                  }`}>
                     Required
                   </span>
                 )}
-              </button>
+              </button>)}
 
               <button
                 onClick={() => setActiveTab('profile')}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
                   activeTab === 'profile'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-emerald-100 hover:text-white hover:bg-emerald-900'
+                    ? 'bg-white text-[#F4364A] font-bold shadow-sm'
+                    : 'text-white/95 hover:text-white hover:bg-brand-700/75'
                 }`}
               >
                 <User className="w-4 h-4 shrink-0" />
@@ -634,8 +660,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 onClick={() => setActiveTab('settings')}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
                   activeTab === 'settings'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-emerald-100 hover:text-white hover:bg-emerald-900'
+                    ? 'bg-white text-[#F4364A] font-bold shadow-sm'
+                    : 'text-white/95 hover:text-white hover:bg-brand-700/75'
                 }`}
               >
                 <SettingsIcon className="w-4 h-4 shrink-0" />
@@ -645,25 +671,25 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           </div>
 
           {/* Compact Hardware MAC & Expiry status in sidebar */}
-          <div className="p-3.5 bg-emerald-900/90 rounded-xl border border-emerald-800 text-xs space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-emerald-200">
+          <div className="p-3.5 bg-brand-700/75 rounded-xl border border-white/25 text-xs space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-white/90">
               <span>Active Plan</span>
               <span className="font-bold text-white">
                 {session.daysLeft > 0 ? `${session.daysLeft}d left` : 'No plan'}
               </span>
             </div>
             <p className="font-semibold text-white truncate text-xs">{session.planName}</p>
-            <div className="pt-1 border-t border-emerald-800 text-[10px]">
-              <span className="font-mono text-emerald-200 truncate block">MAC: {session.macAddress}</span>
+            <div className="pt-1 border-t border-white/20 text-[10px]">
+              <span className="font-mono text-white/90 truncate block">MAC: {session.macAddress}</span>
             </div>
           </div>
         </div>
 
         {/* Bottom of Sidebar - Sign Out Button */}
-        <div className="pt-4 mt-6 border-t border-emerald-900">
+        <div className="pt-4 mt-6 border-t border-white/25">
           <button
             onClick={onLogout}
-            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-bold text-white bg-emerald-900 hover:bg-emerald-800 border border-emerald-700 rounded-xl transition-all cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-bold text-[#F4364A] bg-white hover:bg-brand-50 rounded-xl transition-all cursor-pointer shadow-xs"
           >
             <LogOut className="w-4 h-4" />
             <span>Sign Out</span>
@@ -674,18 +700,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       {/* ========================================================================= */}
       {/* MAIN CONTENT AREA */}
       {/* ========================================================================= */}
-      <div className="flex-1 p-4 sm:p-6 md:p-8 pb-24 md:pb-8 bg-emerald-50/20 flex flex-col min-w-0">
+      <div className="flex-1 p-4 sm:p-6 md:p-8 pb-24 md:pb-8 bg-brand-50/20 flex flex-col min-w-0">
         {/* Top Header of Content Area */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 sm:pb-5 mb-5 sm:mb-6 border-b border-emerald-200 gap-2 sm:gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 sm:pb-5 mb-5 sm:mb-6 border-b border-brand-200 gap-2 sm:gap-4">
           <div>
-            <h2 className="text-lg sm:text-xl md:text-2xl font-bold font-display text-emerald-950">
+            <h2 className="text-lg sm:text-xl md:text-2xl font-bold font-display text-brand-950">
               {activeTab === 'overview' && 'Active Device & Plan'}
               {activeTab === 'manage-devices' && 'Manage Connected Devices'}
               {activeTab === 'buy-plan' && 'Buy Internet Plan'}
               {activeTab === 'profile' && 'Student Profile'}
               {activeTab === 'settings' && 'Account Settings & Password'}
             </h2>
-            <p className="text-xs text-emerald-800 mt-0.5">
+            <p className="text-xs text-brand-800 mt-0.5">
               {activeTab === 'overview' && 'Manage your active device, current plan, and automatic subscription renewal.'}
               {activeTab === 'manage-devices' && 'See all devices linked to this account, check their current plan, and update plans or toggle auto-renewal.'}
               {activeTab === 'buy-plan' && 'Choose a 2-Day, Weekly, Bi-Weekly, or Monthly pass bound directly to your device MAC address.'}
@@ -693,11 +719,16 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               {activeTab === 'settings' && 'Update your WiFi portal password and security preferences.'}
             </p>
           </div>
-          <div className="hidden sm:flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="text-xs font-mono font-bold text-emerald-900 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-300">
-              10.42.18.105
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-brand-950 bg-brand-50 px-2.5 py-1 rounded-lg border border-brand-300">
+              <span className="w-2 h-2 rounded-full bg-[#F4364A] animate-pulse shrink-0"></span>
+              <span>MAC: {session.macAddress || 'Not detected'}</span>
             </span>
+            {session.ipAddress && (
+              <span className="text-xs font-mono font-bold text-brand-900 bg-white px-2.5 py-1 rounded-lg border border-brand-300">
+                IP: {session.ipAddress}
+              </span>
+            )}
           </div>
         </div>
         {/* ========================================================================= */}
@@ -708,15 +739,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             {/* Top Grid: Days Left & Auto-Renew Feature Banner */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Card 1: Days Left for Current Plan to Expire */}
-              <div className="p-5 bg-emerald-950 text-white rounded-2xl shadow-md border border-emerald-800 flex flex-col justify-between">
+              <div className="p-5 bg-[#F4364A] text-white rounded-2xl shadow-md border border-brand-700 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between text-xs text-emerald-200 mb-1">
+                  <div className="flex items-center justify-between text-xs text-white/90 mb-1">
                     <span className="flex items-center gap-1.5 uppercase tracking-wider font-semibold text-white">
-                      <Clock className="w-4 h-4 text-emerald-400" />
+                      <Clock className="w-4 h-4 text-white" />
                       Plan Expiry Countdown
                     </span>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
-                      session.daysLeft > 0 ? 'bg-emerald-800 text-white border border-emerald-700' : 'bg-white text-emerald-950 font-bold border border-emerald-300'
+                      session.daysLeft > 0 ? 'bg-brand-700 text-white border border-white/25' : 'bg-white text-[#F4364A] font-bold'
                     }`}>
                       {session.daysLeft > 0 ? 'Active' : 'Expired / Inactive'}
                     </span>
@@ -726,7 +757,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     <div className="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
                       {session.daysLeft > 0 ? `${session.daysLeft} Days Left` : '0 Days Left'}
                     </div>
-                    <p className="text-xs text-emerald-200 mt-1 font-mono">
+                    <p className="text-xs text-white/90 mt-1 font-mono">
                       {session.daysLeft > 0
                         ? `Expires: ${session.expiryDateFormatted}`
                         : 'No active plan. Please purchase a plan to connect.'}
@@ -734,43 +765,43 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-emerald-800 flex items-center justify-between text-xs gap-2">
+                <div className="pt-3 border-t border-white/25 flex items-center justify-between text-xs gap-2">
                   <div className="min-w-0">
-                    <span className="text-emerald-300 block text-[10px]">Current Plan:</span>
+                    <span className="text-white/80 block text-[10px]">Current Plan:</span>
                     <span className="font-bold text-white font-mono truncate block">{session.planName}</span>
                   </div>
-                  <button
+                  {canBuyPlans && (<button
                     onClick={() => setActiveTab('buy-plan')}
-                    className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold text-xs rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
+                    className="px-3.5 py-1.5 bg-white hover:bg-brand-50 active:scale-[0.98] text-[#F4364A] font-bold text-xs rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
                   >
                     {session.daysLeft > 0 ? 'Change / Upgrade' : 'Buy Plan'}
-                  </button>
+                  </button>)}
                 </div>
               </div>
 
               {/* Card 2: Auto-Renew Control Button (Explicitly Requested) */}
-              <div className="p-5 bg-emerald-50/70 border border-emerald-300 rounded-2xl flex flex-col justify-between">
+              <div className="p-5 bg-brand-50/70 border border-brand-300 rounded-2xl flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-950 flex items-center gap-1.5">
-                      <RefreshCw className="w-3.5 h-3.5 text-emerald-700" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-brand-950 flex items-center gap-1.5">
+                      <RefreshCw className="w-3.5 h-3.5 text-[#F4364A]" />
                       Subscription Renewal
                     </span>
                     <span
                       className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                         autoRenew
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-white text-emerald-950 border border-emerald-300'
+                          ? 'bg-[#F4364A] text-white'
+                          : 'bg-white text-brand-950 border border-brand-300'
                       }`}
                     >
                       {autoRenew ? 'Auto-Renew ON' : 'Auto-Renew OFF'}
                     </span>
                   </div>
 
-                  <h4 className="text-base font-bold text-emerald-950">
+                  <h4 className="text-base font-bold text-brand-950">
                     Automatic Device Plan Renewal
                   </h4>
-                  <p className="text-xs text-emerald-800 mt-1 leading-relaxed">
+                  <p className="text-xs text-brand-800 mt-1 leading-relaxed">
                     {autoRenew
                       ? 'Your internet pass will automatically renew before expiration using your registered payment method or student voucher.'
                       : 'Auto-renewal is paused. You will manually renew your subscription when your current days expire.'}
@@ -780,16 +811,16 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <div className="pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                   <button
                     onClick={handleToggleAutoRenew}
-                    className="flex items-center justify-center gap-2 px-4 py-2 bg-white hover:bg-emerald-100 text-emerald-950 text-xs font-bold rounded-xl border border-emerald-300 shadow-xs transition-all cursor-pointer"
+                    className="flex items-center justify-center gap-2 px-4 py-2 bg-white hover:bg-brand-100 text-brand-950 text-xs font-bold rounded-xl border border-brand-300 shadow-xs transition-all cursor-pointer"
                   >
                     {autoRenew ? (
                       <>
-                        <ToggleRight className="w-5 h-5 text-emerald-600" />
+                        <ToggleRight className="w-5 h-5 text-[#F4364A]" />
                         <span>Disable Auto-Renew</span>
                       </>
                     ) : (
                       <>
-                        <ToggleLeft className="w-5 h-5 text-emerald-700" />
+                        <ToggleLeft className="w-5 h-5 text-brand-700" />
                         <span>Enable Auto-Renew</span>
                       </>
                     )}
@@ -797,7 +828,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
                   <button
                     onClick={handleQuickRenewNow}
-                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer whitespace-nowrap text-center"
+                    className="px-3.5 py-2 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer whitespace-nowrap text-center"
                   >
                     Renew Now (+7 Days)
                   </button>
@@ -806,44 +837,44 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
 
             {/* Linked Devices List */}
-            <div className="border border-emerald-200 rounded-2xl p-5 bg-white text-emerald-950">
+            <div className="border border-brand-200 rounded-2xl p-5 bg-white text-brand-950">
               <div className="flex items-center justify-between mb-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-950">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-brand-950">
                   Registered Devices on This Account (1 of {session.maxDevices || 2} Active)
                 </h4>
               </div>
 
               <div className="space-y-2">
-                <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center justify-between">
+                <div className="p-3 bg-brand-50/70 border border-brand-200 rounded-xl flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <Smartphone className="w-5 h-5 text-emerald-700" />
+                    <Smartphone className="w-5 h-5 text-[#F4364A]" />
                     <div>
-                      <span className="text-xs font-bold text-emerald-950 block">
+                      <span className="text-xs font-bold text-brand-950 block">
                         {session.deviceName || 'Primary Mobile Device'} (Current Device)
                       </span>
-                      <span className="text-[11px] font-mono text-emerald-800">
+                      <span className="text-[11px] font-mono text-brand-800">
                         MAC: {session.macAddress || 'A4:C3:F0:88:91:2E'} · IP: {session.ipAddress}
                       </span>
                     </div>
                   </div>
-                  <span className="text-[11px] font-bold text-emerald-900 bg-emerald-100 px-2.5 py-0.5 rounded border border-emerald-300">
+                  <span className="text-[11px] font-bold text-brand-900 bg-brand-100 px-2.5 py-0.5 rounded border border-brand-300">
                     Active Session
                   </span>
                 </div>
 
-                <div className="p-3 bg-emerald-50/30 border border-emerald-200 rounded-xl flex items-center justify-between text-emerald-800">
+                <div className="p-3 bg-brand-50/30 border border-brand-200 rounded-xl flex items-center justify-between text-brand-800">
                   <div className="flex items-center gap-3">
-                    <Laptop className="w-5 h-5 text-emerald-700" />
+                    <Laptop className="w-5 h-5 text-brand-700" />
                     <div>
-                      <span className="text-xs font-bold text-emerald-950 block">
+                      <span className="text-xs font-bold text-brand-950 block">
                         Secondary Device (Laptop / Tablet)
                       </span>
-                      <span className="text-[11px] font-mono text-emerald-700">
+                      <span className="text-[11px] font-mono text-brand-700">
                         Slot available · Connect to bind MAC address
                       </span>
                     </div>
                   </div>
-                  <span className="text-[11px] text-emerald-800 font-semibold bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-200">
+                  <span className="text-[11px] text-brand-800 font-semibold bg-brand-50 px-2.5 py-0.5 rounded border border-brand-200">
                     Available Slot
                   </span>
                 </div>
@@ -858,16 +889,16 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {activeTab === 'manage-devices' && (
           <div className="space-y-6">
             {/* Account Devices Overview Banner */}
-            <div className="p-5 bg-emerald-950 text-white rounded-2xl shadow-md border border-emerald-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="p-5 bg-[#F4364A] text-white rounded-2xl shadow-md border border-brand-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-800 text-white font-mono text-[10px] font-bold uppercase tracking-wider border border-emerald-700">
+                  <span className="px-2 py-0.5 rounded-full bg-brand-700 text-white font-mono text-[10px] font-bold uppercase tracking-wider border border-white/25">
                     {session.linkedDevices?.length || 1} of {session.maxDevices || 2} Slots Used
                   </span>
-                  <span className="text-xs text-emerald-200">· {session.userType || 'student'} Account</span>
+                  <span className="text-xs text-white/90">· {session.userType || 'student'} Account</span>
                 </div>
                 <h3 className="text-lg font-bold text-white">Active Device Management</h3>
-                <p className="text-xs text-emerald-200 max-w-xl mt-0.5">
+                <p className="text-xs text-white/90 max-w-xl mt-0.5">
                   View all devices linked to this account, check their current duration plans, toggle individual auto-renewals, or assign new plans.
                 </p>
               </div>
@@ -876,7 +907,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddingDevice(!isAddingDevice)}
-                  className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap self-start sm:self-auto"
+                  className="px-4 py-2.5 bg-white hover:bg-brand-50 active:scale-[0.98] text-[#F4364A] font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap self-start sm:self-auto"
                 >
                   <Plus className="w-4 h-4" />
                   <span>{isAddingDevice ? 'Cancel Adding' : 'Add Secondary Device'}</span>
@@ -886,20 +917,20 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
             {/* Inline Add Device Form Modal/Card */}
             {isAddingDevice && (
-              <form onSubmit={handleAddNewDevice} className="p-5 bg-emerald-50/70 border border-emerald-300 rounded-2xl space-y-4 animate-in fade-in duration-150 text-emerald-950">
-                <div className="flex items-center justify-between pb-2 border-b border-emerald-200">
+              <form onSubmit={handleAddNewDevice} className="p-5 bg-brand-50/70 border border-brand-300 rounded-2xl space-y-4 animate-in fade-in duration-150 text-brand-950">
+                <div className="flex items-center justify-between pb-2 border-b border-brand-200">
                   <div className="flex items-center gap-2">
-                    <Plus className="w-4 h-4 text-emerald-700" />
-                    <h4 className="text-sm font-bold text-emerald-950">Add Secondary Device to Account</h4>
+                    <Plus className="w-4 h-4 text-[#F4364A]" />
+                    <h4 className="text-sm font-bold text-brand-950">Add Secondary Device to Account</h4>
                   </div>
-                  <span className="text-[11px] text-emerald-800 font-bold">
+                  <span className="text-[11px] text-brand-800 font-bold">
                     Slot {(session.linkedDevices?.length || 1) + 1} of {session.maxDevices || 2}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-brand-950 mb-1">
                       Device Name
                     </label>
                     <input
@@ -908,18 +939,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       value={newDeviceName}
                       onChange={(e) => setNewDeviceName(e.target.value)}
                       placeholder="e.g. HP Pavilion Laptop"
-                      className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-lg text-xs text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs text-brand-950 placeholder:text-brand-800/40 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-brand-950 mb-1">
                       Device Type
                     </label>
                     <select
                       value={newDeviceType}
                       onChange={(e) => setNewDeviceType(e.target.value as any)}
-                      className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-lg text-xs text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer"
+                      className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A] cursor-pointer"
                     >
                       <option value="laptop">Laptop / PC</option>
                       <option value="phone">Smartphone</option>
@@ -928,7 +959,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-950 mb-1">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-brand-950 mb-1">
                       Hardware MAC Address
                     </label>
                     <input
@@ -937,7 +968,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       value={newDeviceMac}
                       onChange={(e) => setNewDeviceMac(e.target.value)}
                       placeholder="e.g. 58:91:CF:7B:33:0A"
-                      className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-lg text-xs font-mono uppercase text-emerald-950 placeholder:text-emerald-800/40 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs font-mono uppercase text-brand-950 placeholder:text-brand-800/40 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
                     />
                   </div>
                 </div>
@@ -946,13 +977,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsAddingDevice(false)}
-                    className="px-3.5 py-2 text-xs font-bold text-emerald-950 bg-white hover:bg-emerald-50 border border-emerald-300 rounded-lg cursor-pointer"
+                    className="px-3.5 py-2 text-xs font-bold text-brand-950 bg-white hover:bg-brand-50 border border-brand-300 rounded-lg cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5"
+                    className="px-4 py-2 text-xs font-bold text-white bg-[#F4364A] hover:bg-brand-700 rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>Confirm & Authorize Device</span>
@@ -993,17 +1024,17 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     key={device.id}
                     className={`bg-white rounded-2xl border p-5 sm:p-6 transition-all shadow-xs ${
                       isCurrent
-                        ? 'border-emerald-500 ring-2 ring-emerald-500/20'
-                        : 'border-emerald-200 hover:border-emerald-300'
+                        ? 'border-[#F4364A] ring-2 ring-[#F4364A]/20'
+                        : 'border-brand-200 hover:border-brand-300'
                     }`}
                   >
                     {/* Top Row: Device Identity & Status */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-emerald-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-brand-100">
                       <div className="flex items-center gap-3">
                         <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
                           isCurrent
-                            ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-900/20'
-                            : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            ? 'bg-[#F4364A] text-white shadow-sm shadow-brand-900/20'
+                            : 'bg-brand-50 text-brand-800 border border-brand-200'
                         }`}>
                           {device.deviceType === 'laptop' ? (
                             <Laptop className="w-5 h-5" />
@@ -1021,12 +1052,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                                 type="text"
                                 value={editingDeviceName}
                                 onChange={(e) => setEditingDeviceName(e.target.value)}
-                                className="px-2.5 py-1 text-sm font-bold border border-emerald-400 rounded-lg text-emerald-950 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                className="px-2.5 py-1 text-sm font-bold border border-brand-400 rounded-lg text-brand-950 focus:outline-none focus:ring-1 focus:ring-[#F4364A]"
                               />
                               <button
                                 type="button"
                                 onClick={() => handleSaveRename(device.id)}
-                                className="p-1 bg-emerald-600 text-white rounded hover:bg-emerald-700 cursor-pointer"
+                                className="p-1 bg-[#F4364A] text-white rounded hover:bg-brand-700 cursor-pointer"
                                 title="Save name"
                               >
                                 <Check className="w-3.5 h-3.5" />
@@ -1034,14 +1065,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                             </div>
                           ) : (
                             <div className="flex items-center gap-2">
-                              <h4 className="text-base font-bold text-emerald-950">{device.name}</h4>
+                              <h4 className="text-base font-bold text-brand-950">{device.name}</h4>
                               <button
                                 type="button"
                                 onClick={() => {
                                   setEditingDeviceId(device.id);
                                   setEditingDeviceName(device.name);
                                 }}
-                                className="text-emerald-700 hover:text-emerald-950 p-0.5 cursor-pointer"
+                                className="text-brand-700 hover:text-brand-950 p-0.5 cursor-pointer"
                                 title="Rename device"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
@@ -1050,24 +1081,24 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           )}
 
                           <div className="flex flex-wrap items-center gap-2 mt-0.5 text-xs">
-                            <span className="font-mono text-emerald-800">
-                              MAC: <strong className="text-emerald-950">{device.macAddress}</strong>
+                            <span className="font-mono text-brand-800">
+                              MAC: <strong className="text-brand-950">{device.macAddress}</strong>
                             </span>
-                            <span className="text-emerald-300">·</span>
-                            <span className="font-mono text-emerald-800">IP: {device.ipAddress}</span>
+                            <span className="text-brand-300">·</span>
+                            <span className="font-mono text-brand-800">IP: {device.ipAddress}</span>
                           </div>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 self-start sm:self-auto">
                         {isCurrent && (
-                          <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-bold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
+                          <span className="px-2.5 py-1 rounded-full bg-brand-100 text-brand-900 border border-brand-300 text-[11px] font-bold flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#F4364A] animate-pulse"></span>
                             Current Device
                           </span>
                         )}
                         <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-                          effectiveDays > 0 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-white text-emerald-950 border border-emerald-300'
+                          effectiveDays > 0 ? 'bg-brand-50 text-brand-800 border border-brand-200' : 'bg-white text-brand-950 border border-brand-300'
                         }`}>
                           {effectiveDays > 0 ? 'Online & Authenticated' : 'Idle / Inactive'}
                         </span>
@@ -1075,41 +1106,41 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     </div>
 
                     {/* Middle Row: Current Plan & Days Left Details */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-4 p-4 bg-emerald-50/50 rounded-xl border border-emerald-200 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-4 p-4 bg-brand-50/50 rounded-xl border border-brand-200 text-xs">
                       <div>
-                        <span className="text-emerald-800 uppercase tracking-wider text-[10px] block font-bold">
+                        <span className="text-brand-800 uppercase tracking-wider text-[10px] block font-bold">
                           Current Plan
                         </span>
-                        <span className="font-bold text-emerald-950 text-sm block mt-0.5 truncate">
+                        <span className="font-bold text-brand-950 text-sm block mt-0.5 truncate">
                           {effectivePlan}
                         </span>
-                        <span className="text-[11px] text-emerald-800 font-semibold">
+                        <span className="text-[11px] text-brand-800 font-semibold">
                           Unlimited High-Speed Internet
                         </span>
                       </div>
 
                       <div>
-                        <span className="text-emerald-800 uppercase tracking-wider text-[10px] block font-bold">
+                        <span className="text-brand-800 uppercase tracking-wider text-[10px] block font-bold">
                           Duration Remaining
                         </span>
-                        <span className="font-display font-extrabold text-base block mt-0.5 text-emerald-950">
+                        <span className="font-display font-extrabold text-base block mt-0.5 text-brand-950">
                           {effectiveDays > 0 ? `${effectiveDays} Days Left` : '0 Days (Expired)'}
                         </span>
-                        <span className="text-[11px] text-emerald-800 truncate block">
+                        <span className="text-[11px] text-brand-800 truncate block">
                           {effectiveDays > 0 ? `Expires: ${effectiveExpiry}` : 'No active pass'}
                         </span>
                       </div>
 
                       <div>
-                        <span className="text-emerald-800 uppercase tracking-wider text-[10px] block font-bold">
+                        <span className="text-brand-800 uppercase tracking-wider text-[10px] block font-bold">
                           Auto-Renew Status
                         </span>
                         <div className="flex items-center gap-1.5 mt-1">
-                          <span className={`font-bold text-xs ${effectiveAutoRenew ? 'text-emerald-800' : 'text-emerald-950'}`}>
+                          <span className={`font-bold text-xs ${effectiveAutoRenew ? 'text-brand-800' : 'text-brand-950'}`}>
                             {effectiveAutoRenew ? 'Auto-Renew ON' : 'Auto-Renew OFF'}
                           </span>
                         </div>
-                        <span className="text-[10px] text-emerald-700 block mt-0.5">
+                        <span className="text-[10px] text-brand-700 block mt-0.5">
                           {effectiveAutoRenew ? 'Renews automatically on expiry' : 'Manual renewal required'}
                         </span>
                       </div>
@@ -1127,17 +1158,17 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                             handleToggleDeviceAutoRenew(device.id);
                           }
                         }}
-                        className="flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-emerald-50 text-emerald-950 text-xs font-bold rounded-xl border border-emerald-300 shadow-2xs transition-all cursor-pointer"
+                        className="flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-brand-50 text-brand-950 text-xs font-bold rounded-xl border border-brand-300 shadow-2xs transition-all cursor-pointer"
                         title="Toggle automatic renewal for this device"
                       >
                         {effectiveAutoRenew ? (
                           <>
-                            <ToggleRight className="w-5 h-5 text-emerald-600" />
+                            <ToggleRight className="w-5 h-5 text-[#F4364A]" />
                             <span>Auto-Renew: Enabled</span>
                           </>
                         ) : (
                           <>
-                            <ToggleLeft className="w-5 h-5 text-emerald-700" />
+                            <ToggleLeft className="w-5 h-5 text-brand-700" />
                             <span>Auto-Renew: Disabled</span>
                           </>
                         )}
@@ -1155,7 +1186,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                               handleQuickRenewDevice(device);
                             }
                           }}
-                          className="px-3 py-2 bg-emerald-100 hover:bg-emerald-200 text-emerald-950 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap"
+                          className="px-3 py-2 bg-brand-100 hover:bg-brand-200 text-brand-950 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap"
                           title="Quickly add 7 days"
                         >
                           +7 Days
@@ -1165,7 +1196,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => handleStartDevicePlanUpdate(device)}
-                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                          className="px-4 py-2 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                         >
                           <CreditCard className="w-3.5 h-3.5" />
                           <span>{effectiveDays > 0 ? 'Update Plan' : 'Subscribe Plan'}</span>
@@ -1176,7 +1207,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => handleUnlinkDevice(device.id, device.name)}
-                            className="p-2 text-emerald-800 hover:text-emerald-950 hover:bg-emerald-100 rounded-xl transition-colors cursor-pointer"
+                            className="p-2 text-brand-800 hover:text-brand-950 hover:bg-brand-100 rounded-xl transition-colors cursor-pointer"
                             title="Unlink and disconnect this device"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -1194,23 +1225,23 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {/* ========================================================================= */}
         {/* TAB 3: BUY PLAN - 2 DAYS, WEEKLY, BI-WEEKLY, AND MONTHLY PLANS */}
         {/* ========================================================================= */}
-        {activeTab === 'buy-plan' && (
+        {activeTab === 'buy-plan' && canBuyPlans && (
           <div className="space-y-6">
             {/* Target Device Banner if targeted from Manage Devices */}
             {selectedTargetDevice ? (
-              <div className="p-4 bg-emerald-950 border-2 border-emerald-500 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-white shadow-md">
+              <div className="p-4 bg-[#F4364A] border-2 border-brand-700 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-white shadow-md">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0">
-                    <Laptop className="w-5 h-5 text-white" />
+                  <div className="w-10 h-10 rounded-xl bg-white text-[#F4364A] flex items-center justify-center shrink-0">
+                    <Laptop className="w-5 h-5" />
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-white/85">
                       Selected Target Device
                     </span>
                     <h4 className="text-sm font-bold text-white">
                       Assigning Pass to: {selectedTargetDevice.name}
                     </h4>
-                    <p className="text-xs text-emerald-200 font-mono">
+                    <p className="text-xs text-white/90 font-mono">
                       Target Hardware MAC: {selectedTargetDevice.macAddress}
                     </p>
                   </div>
@@ -1221,33 +1252,33 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     setSelectedTargetDevice(null);
                     showToast('Reset target to your current device.');
                   }}
-                  className="px-3 py-1.5 bg-emerald-900 hover:bg-emerald-800 text-white border border-emerald-500 text-xs font-semibold rounded-lg transition-colors cursor-pointer self-start sm:self-auto"
+                  className="px-3 py-1.5 bg-white hover:bg-brand-50 text-[#F4364A] text-xs font-bold rounded-lg transition-colors cursor-pointer self-start sm:self-auto"
                 >
                   Reset to Current Device
                 </button>
               </div>
             ) : (
               /* Bound Device Hardware MAC callout banner */
-              <div className="p-4 bg-emerald-50/80 border border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 bg-brand-50/80 border border-brand-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#F4364A] text-white flex items-center justify-center shrink-0">
                     <Smartphone className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-emerald-950">Device Hardware MAC Binding</h4>
-                    <p className="text-xs text-emerald-800">
+                    <h4 className="text-sm font-bold text-brand-950">Device Hardware MAC Binding</h4>
+                    <p className="text-xs text-brand-800">
                       Your subscription will link directly to this physical device:{' '}
-                      <span className="font-mono font-extrabold text-emerald-950">{session.macAddress || 'A4:C3:F0:88:91:2E'}</span>
+                      <span className="font-mono font-extrabold text-brand-950">{session.macAddress || 'A4:C3:F0:88:91:2E'}</span>
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowMacModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-emerald-100 text-emerald-800 text-xs font-semibold rounded-lg border border-emerald-300 shadow-xs cursor-pointer self-start sm:self-auto transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-brand-100 text-brand-800 text-xs font-semibold rounded-lg border border-brand-300 shadow-xs cursor-pointer self-start sm:self-auto transition-colors"
                   title="Inspect how MAC address is captured"
                 >
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 text-[#F4364A]" />
                   <span>MAC Verified (Inspect)</span>
                 </button>
               </div>
@@ -1260,40 +1291,40 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   key={plan.id}
                   className={`bg-white rounded-2xl p-6 border transition-all flex flex-col justify-between shadow-xs relative ${
                     plan.popular
-                      ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-md'
-                      : 'border-emerald-200 hover:border-emerald-400 hover:shadow-md'
+                      ? 'border-[#F4364A] ring-2 ring-[#F4364A]/20 shadow-md'
+                      : 'border-brand-200 hover:border-[#F4364A]/70 hover:shadow-md'
                   }`}
                 >
                   {plan.popular && (
-                    <div className="absolute -top-3 right-6 bg-emerald-600 text-white text-[10px] font-extrabold uppercase tracking-wider px-3 py-0.5 rounded-full shadow-sm">
+                    <div className="absolute -top-3 right-6 bg-[#F4364A] text-white text-[10px] font-extrabold uppercase tracking-wider px-3 py-0.5 rounded-full shadow-sm">
                       Most Popular Pass
                     </div>
                   )}
 
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-bold text-xs border border-emerald-200/70">
+                      <span className="px-2.5 py-0.5 rounded-md bg-brand-50 text-brand-800 font-bold text-xs border border-brand-200/70">
                         {plan.duration}
                       </span>
-                      <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
+                      <span className="text-[11px] font-bold text-[#F4364A] uppercase tracking-wider">
                         Unlimited Access
                       </span>
                     </div>
 
-                    <h3 className="text-lg font-bold text-emerald-950 mt-1">{plan.title}</h3>
-                    <p className="text-xs text-emerald-800 mt-1 leading-relaxed">{plan.tagline}</p>
+                    <h3 className="text-lg font-bold text-brand-950 mt-1">{plan.title}</h3>
+                    <p className="text-xs text-brand-800 mt-1 leading-relaxed">{plan.tagline}</p>
 
-                    <div className="my-4 pt-3 border-t border-emerald-100 flex items-baseline gap-2">
-                      <span className="text-3xl font-extrabold font-display text-emerald-950">
+                    <div className="my-4 pt-3 border-t border-brand-100 flex items-baseline gap-2">
+                      <span className="text-3xl font-extrabold font-display text-brand-950">
                         ₦{plan.priceNaira.toLocaleString()}
                       </span>
-                      <span className="text-xs text-emerald-700 font-medium">/ {plan.duration} (Unlimited)</span>
+                      <span className="text-xs text-brand-700 font-medium">/ {plan.duration} (Unlimited)</span>
                     </div>
 
                     <ul className="space-y-2 mb-6">
                       {plan.features.map((feat, idx) => (
-                        <li key={idx} className="flex items-start gap-2 text-xs text-emerald-900">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                        <li key={idx} className="flex items-start gap-2 text-xs text-brand-900">
+                          <Check className="w-3.5 h-3.5 text-[#F4364A] shrink-0 mt-0.5" />
                           <span>{feat}</span>
                         </li>
                       ))}
@@ -1304,8 +1335,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     onClick={() => handleOpenBuyPlan(plan)}
                     className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-[0.98] ${
                       plan.popular
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                        : 'bg-emerald-950 hover:bg-emerald-900 text-white'
+                        ? 'bg-[#F4364A] hover:bg-brand-700 text-white'
+                        : 'bg-brand-800 hover:bg-[#F4364A] text-white'
                     }`}
                   >
                     <CreditCard className="w-4 h-4" />
@@ -1322,28 +1353,28 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {/* ========================================================================= */}
         {activeTab === 'profile' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-emerald-200">
+            <div className="flex items-center justify-between pb-4 border-b border-brand-200">
               <div>
-                <h3 className="text-xl font-bold font-display text-emerald-950">Student / User Profile</h3>
-                <p className="text-xs text-emerald-800 mt-0.5">
+                <h3 className="text-xl font-bold font-display text-brand-950">Student / User Profile</h3>
+                <p className="text-xs text-brand-800 mt-0.5">
                   Your official Moshood Abiola Polytechnic identity credentials and registered device.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsEditingProfile(!isEditingProfile)}
-                className="px-3.5 py-2 text-xs font-bold rounded-xl border transition-all cursor-pointer bg-white hover:bg-emerald-50 text-emerald-950 border-emerald-300"
+                className="px-3.5 py-2 text-xs font-bold rounded-xl border transition-all cursor-pointer bg-white hover:bg-brand-50 text-brand-950 border-brand-300"
               >
                 {isEditingProfile ? 'Cancel Editing' : 'Edit Profile'}
               </button>
             </div>
 
             {isEditingProfile ? (
-              <form onSubmit={handleSaveProfile} className="space-y-4 bg-emerald-50/50 p-6 rounded-2xl border border-emerald-200">
+              <form onSubmit={handleSaveProfile} className="space-y-4 bg-brand-50/50 p-6 rounded-2xl border border-brand-200">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1.5">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-brand-900 mb-1.5">
                       Phone Number
                     </label>
                     <input
@@ -1351,13 +1382,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       required
                       value={profilePhone}
                       onChange={(e) => setProfilePhone(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                      className="w-full px-3.5 py-2.5 bg-white border border-brand-300 rounded-xl text-sm text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A] font-mono"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-brand-900 mb-1.5">
                     Email Address
                   </label>
                   <input
@@ -1365,14 +1396,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     required
                     value={profileEmail}
                     onChange={(e) => setProfileEmail(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full px-3.5 py-2.5 bg-white border border-brand-300 rounded-xl text-sm text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
                   />
                 </div>
 
                 <div className="pt-2">
                   <button
                     type="submit"
-                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                    className="px-5 py-2.5 bg-[#F4364A] hover:bg-brand-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer"
                   >
                     <Save className="w-4 h-4" />
                     <span>Save Profile Changes</span>
@@ -1381,43 +1412,43 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </form>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-4 bg-emerald-50/40 border border-emerald-200 rounded-xl">
-                  <span className="text-[11px] text-emerald-800/80 uppercase tracking-wider block">User Type</span>
-                  <span className="text-base font-bold text-emerald-800 capitalize">
+                <div className="p-4 bg-brand-50/40 border border-brand-200 rounded-xl">
+                  <span className="text-[11px] text-brand-800/80 uppercase tracking-wider block">User Type</span>
+                  <span className="text-base font-bold text-brand-800 capitalize">
                     {session.userType || 'Student'} Member
                   </span>
                 </div>
 
-                <div className="p-4 bg-emerald-50/40 border border-emerald-200 rounded-xl">
-                  <span className="text-[11px] text-emerald-800/80 uppercase tracking-wider block">
+                <div className="p-4 bg-brand-50/40 border border-brand-200 rounded-xl">
+                  <span className="text-[11px] text-brand-800/80 uppercase tracking-wider block">
                     Matric No / Identifier
                   </span>
-                  <span className="text-base font-bold font-mono text-emerald-950">{session.matricNo}</span>
+                  <span className="text-base font-bold font-mono text-brand-950">{session.matricNo}</span>
                 </div>
 
-                <div className="p-4 bg-emerald-50/40 border border-emerald-200 rounded-xl">
-                  <span className="text-[11px] text-emerald-800/80 uppercase tracking-wider block">Registered Email</span>
-                  <span className="text-base font-bold text-emerald-950">{session.email || 'N/A'}</span>
+                <div className="p-4 bg-brand-50/40 border border-brand-200 rounded-xl">
+                  <span className="text-[11px] text-brand-800/80 uppercase tracking-wider block">Registered Email</span>
+                  <span className="text-base font-bold text-brand-950">{session.email || 'N/A'}</span>
                 </div>
 
-                <div className="p-4 bg-emerald-50/40 border border-emerald-200 rounded-xl">
-                  <span className="text-[11px] text-emerald-800/80 uppercase tracking-wider block">Department / Faculty</span>
-                  <span className="text-base font-bold text-emerald-950">{session.department || 'Computer Science'}</span>
+                <div className="p-4 bg-brand-50/40 border border-brand-200 rounded-xl">
+                  <span className="text-[11px] text-brand-800/80 uppercase tracking-wider block">Department / Faculty</span>
+                  <span className="text-base font-bold text-brand-950">{session.department || 'Computer Science'}</span>
                 </div>
 
-                <div className="p-4 bg-emerald-50/40 border border-emerald-200 rounded-xl">
-                  <span className="text-[11px] text-emerald-800/80 uppercase tracking-wider block">Phone Number</span>
-                  <span className="text-base font-bold font-mono text-emerald-950">{session.phone || '08123456789'}</span>
+                <div className="p-4 bg-brand-50/40 border border-brand-200 rounded-xl">
+                  <span className="text-[11px] text-brand-800/80 uppercase tracking-wider block">Phone Number</span>
+                  <span className="text-base font-bold font-mono text-brand-950">{session.phone || '08123456789'}</span>
                 </div>
 
-                <div className="p-4 bg-emerald-50/40 border border-emerald-200 rounded-xl">
-                  <span className="text-[11px] text-emerald-800/80 uppercase tracking-wider block">Bound Device MAC</span>
-                  <span className="text-base font-bold font-mono text-emerald-800">{session.macAddress}</span>
+                <div className="p-4 bg-brand-50/40 border border-brand-200 rounded-xl">
+                  <span className="text-[11px] text-brand-800/80 uppercase tracking-wider block">Bound Device MAC</span>
+                  <span className="text-base font-bold font-mono text-brand-800">{session.macAddress}</span>
                 </div>
 
-                <div className="p-4 bg-emerald-50/40 border border-emerald-200 rounded-xl">
-                  <span className="text-[11px] text-emerald-800/80 uppercase tracking-wider block">Account Status</span>
-                  <span className="text-base font-bold text-emerald-700 flex items-center gap-1.5">
+                <div className="p-4 bg-brand-50/40 border border-brand-200 rounded-xl">
+                  <span className="text-[11px] text-brand-800/80 uppercase tracking-wider block">Account Status</span>
+                  <span className="text-base font-bold text-[#F4364A] flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4" /> Verified MAPOLY Network Identity
                   </span>
                 </div>
@@ -1432,29 +1463,29 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {activeTab === 'settings' && (
           <div className="space-y-6">
             <div>
-              <h3 className="text-xl font-bold font-display text-emerald-950">Account & Security Settings</h3>
-              <p className="text-xs text-emerald-800 mt-0.5">
+              <h3 className="text-xl font-bold font-display text-brand-950">Account & Security Settings</h3>
+              <p className="text-xs text-brand-800 mt-0.5">
                 Update your login password and manage campus connection preferences.
               </p>
             </div>
 
             {/* PASSWORD UPDATE FORM (EXPLICIT USER REQUIREMENT) */}
-            <div className="bg-emerald-50/50 border border-emerald-200 rounded-2xl p-6">
-              <div className="flex items-center gap-2 mb-4 pb-3 border-b border-emerald-200">
-                <KeyRound className="w-5 h-5 text-emerald-700" />
-                <h4 className="text-sm font-bold text-emerald-950">Change WiFi Portal Password</h4>
+            <div className="bg-brand-50/50 border border-brand-200 rounded-2xl p-6">
+              <div className="flex items-center gap-2 mb-4 pb-3 border-b border-brand-200">
+                <KeyRound className="w-5 h-5 text-[#F4364A]" />
+                <h4 className="text-sm font-bold text-brand-950">Change WiFi Portal Password</h4>
               </div>
 
               {passwordSuccessMessage && (
-                <div className="mb-4 p-3 bg-emerald-100 border border-emerald-300 rounded-xl text-emerald-900 text-xs flex items-center gap-2 font-medium">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                <div className="mb-4 p-3 bg-brand-100 border border-brand-300 rounded-xl text-brand-900 text-xs flex items-center gap-2 font-medium">
+                  <CheckCircle2 className="w-4 h-4 text-[#F4364A] shrink-0" />
                   <span>{passwordSuccessMessage}</span>
                 </div>
               )}
 
               {passwordErrorMessage && (
-                <div className="mb-4 p-3 bg-white border-2 border-emerald-600 rounded-xl text-emerald-950 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-emerald-700 shrink-0" />
+                <div className="mb-4 p-3 bg-white border-2 border-[#F4364A] rounded-xl text-brand-950 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-[#F4364A] shrink-0" />
                   <span>{passwordErrorMessage}</span>
                 </div>
               )}
@@ -1462,11 +1493,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               <form onSubmit={handleUpdatePassword} className="space-y-4">
                 {/* Current Password with Preview */}
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-brand-900 mb-1.5">
                     Current Password
                   </label>
                   <div className="relative max-w-md">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-700">
                       <Lock className="w-4 h-4" />
                     </div>
                     <input
@@ -1475,12 +1506,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder="Enter existing password"
-                      className="w-full pl-10 pr-11 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full pl-10 pr-11 py-2.5 bg-white border border-brand-300 rounded-xl text-sm text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-brand-700 hover:text-brand-900 cursor-pointer"
                       title={showCurrentPassword ? 'Hide password' : 'Show password'}
                     >
                       {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1492,7 +1523,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+                      <label className="text-xs font-bold uppercase tracking-wider text-brand-900">
                         New Password
                       </label>
                       <span className={`text-[11px] font-semibold ${strength.textClass}`}>
@@ -1500,7 +1531,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       </span>
                     </div>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-700">
                         <Lock className="w-4 h-4" />
                       </div>
                       <input
@@ -1509,12 +1540,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="Min 6 characters"
-                        className="w-full pl-10 pr-11 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full pl-10 pr-11 py-2.5 bg-white border border-brand-300 rounded-xl text-sm text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowNewPassword(!showNewPassword)}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-brand-700 hover:text-brand-900 cursor-pointer"
                         title={showNewPassword ? 'Hide password' : 'Show password'}
                       >
                         {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1524,14 +1555,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     {/* 6-character meter bar */}
                     <div className="mt-2 space-y-1">
                       <div className="grid grid-cols-4 gap-1 h-1.5">
-                        <div className={`h-full rounded-full ${strength.score >= 1 ? strength.color : 'bg-emerald-200/60'}`}></div>
-                        <div className={`h-full rounded-full ${strength.score >= 2 ? strength.color : 'bg-emerald-200/60'}`}></div>
-                        <div className={`h-full rounded-full ${strength.score >= 3 ? strength.color : 'bg-emerald-200/60'}`}></div>
-                        <div className={`h-full rounded-full ${strength.score >= 4 ? strength.color : 'bg-emerald-200/60'}`}></div>
+                        <div className={`h-full rounded-full ${strength.score >= 1 ? strength.color : 'bg-brand-200/60'}`}></div>
+                        <div className={`h-full rounded-full ${strength.score >= 2 ? strength.color : 'bg-brand-200/60'}`}></div>
+                        <div className={`h-full rounded-full ${strength.score >= 3 ? strength.color : 'bg-brand-200/60'}`}></div>
+                        <div className={`h-full rounded-full ${strength.score >= 4 ? strength.color : 'bg-brand-200/60'}`}></div>
                       </div>
-                      <span className="text-[11px] text-emerald-800 flex items-center gap-1">
+                      <span className="text-[11px] text-brand-800 flex items-center gap-1">
                         {isNewPasswordMinLength ? (
-                          <span className="text-emerald-700 font-bold flex items-center gap-1">
+                          <span className="text-brand-700 font-bold flex items-center gap-1">
                             <Check className="w-3 h-3 stroke-[3]" /> 6+ characters (strength met)
                           </span>
                         ) : (
@@ -1543,17 +1574,17 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+                      <label className="text-xs font-bold uppercase tracking-wider text-brand-900">
                         Confirm New Password
                       </label>
                       {newPasswordsMatch && (
-                        <span className="text-[11px] text-emerald-700 font-bold flex items-center gap-1">
+                        <span className="text-[11px] text-brand-700 font-bold flex items-center gap-1">
                           <Check className="w-3 h-3 stroke-[3]" /> Passwords match
                         </span>
                       )}
                     </div>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-700">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-700">
                         <Lock className="w-4 h-4" />
                       </div>
                       <input
@@ -1562,18 +1593,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         value={confirmNewPassword}
                         onChange={(e) => setConfirmNewPassword(e.target.value)}
                         placeholder="Re-enter new password"
-                        className="w-full pl-10 pr-11 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full pl-10 pr-11 py-2.5 bg-white border border-brand-300 rounded-xl text-sm text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmNewPassword(!showConfirmNewPassword)}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-brand-700 hover:text-brand-900 cursor-pointer"
                         title={showConfirmNewPassword ? 'Hide password' : 'Show password'}
                       >
                         {showConfirmNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-                    <p className="text-[11px] text-emerald-800 mt-2">
+                    <p className="text-[11px] text-brand-800 mt-2">
                       Retype your new password exactly as entered.
                     </p>
                   </div>
@@ -1582,7 +1613,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <div className="pt-2">
                   <button
                     type="submit"
-                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
+                    className="px-5 py-2.5 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
                   >
                     Update Password
                   </button>
@@ -1591,44 +1622,44 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
 
             {/* Notification & MAC Preferences */}
-            <div className="bg-emerald-50/50 border border-emerald-200 rounded-2xl p-6 space-y-4">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+            <div className="bg-brand-50/50 border border-brand-200 rounded-2xl p-6 space-y-4">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-brand-900">
                 Plan Expiry & Network Notifications
               </h4>
 
-              <div className="flex items-center justify-between p-3.5 bg-white rounded-xl border border-emerald-200">
+              <div className="flex items-center justify-between p-3.5 bg-white rounded-xl border border-brand-200">
                 <div>
-                  <span className="text-xs font-bold text-emerald-950 block">
+                  <span className="text-xs font-bold text-brand-950 block">
                     SMS Plan Expiry Alerts
                   </span>
-                  <span className="text-[11px] text-emerald-800">
+                  <span className="text-[11px] text-brand-800">
                     Receive SMS reminder 24 hours before your device plan expires.
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSmsAlerts(!smsAlerts)}
-                  className="cursor-pointer text-emerald-600"
+                  className="cursor-pointer text-[#F4364A]"
                 >
-                  {smsAlerts ? <ToggleRight className="w-6 h-6" /> : <ToggleLeft className="w-6 h-6 text-emerald-300" />}
+                  {smsAlerts ? <ToggleRight className="w-6 h-6" /> : <ToggleLeft className="w-6 h-6 text-brand-300" />}
                 </button>
               </div>
 
-              <div className="flex items-center justify-between p-3.5 bg-white rounded-xl border border-emerald-200">
+              <div className="flex items-center justify-between p-3.5 bg-white rounded-xl border border-brand-200">
                 <div>
-                  <span className="text-xs font-bold text-emerald-950 block">
+                  <span className="text-xs font-bold text-brand-950 block">
                     Auto-Renewal Email Receipts
                   </span>
-                  <span className="text-[11px] text-emerald-800">
+                  <span className="text-[11px] text-brand-800">
                     Send breakdown receipt to registered email upon subscription renewal.
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setEmailReceipts(!emailReceipts)}
-                  className="cursor-pointer text-emerald-600"
+                  className="cursor-pointer text-[#F4364A]"
                 >
-                  {emailReceipts ? <ToggleRight className="w-6 h-6" /> : <ToggleLeft className="w-6 h-6 text-emerald-300" />}
+                  {emailReceipts ? <ToggleRight className="w-6 h-6" /> : <ToggleLeft className="w-6 h-6 text-brand-300" />}
                 </button>
               </div>
             </div>
@@ -1639,18 +1670,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       {/* Mobile Bottom Navigation Bar (md:hidden) */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-emerald-200 py-1 px-2 flex items-center justify-around shadow-[0_-4px_20px_rgba(6,78,59,0.08)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-brand-200 py-1 px-2 flex items-center justify-around shadow-[0_-4px_20px_rgba(244,54,74,0.10)]"
       >
         <button
           type="button"
           onClick={() => setActiveTab('overview')}
           className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-semibold transition-all cursor-pointer select-none min-w-[56px] ${
             activeTab === 'overview'
-              ? 'text-emerald-950 font-bold bg-emerald-100'
-              : 'text-emerald-800/80 hover:text-emerald-950 active:scale-95'
+              ? 'text-brand-950 font-bold bg-brand-100'
+              : 'text-brand-800/80 hover:text-brand-950 active:scale-95'
           }`}
         >
-          <Radio className={`w-4 h-4 mb-0.5 ${activeTab === 'overview' ? 'text-emerald-700 stroke-[2.5]' : 'text-emerald-600/70'}`} />
+          <Radio className={`w-4 h-4 mb-0.5 ${activeTab === 'overview' ? 'text-[#F4364A] stroke-[2.5]' : 'text-brand-600/70'}`} />
           <span>Plan</span>
         </button>
 
@@ -1659,47 +1690,47 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           onClick={() => setActiveTab('manage-devices')}
           className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-semibold transition-all cursor-pointer select-none relative min-w-[56px] ${
             activeTab === 'manage-devices'
-              ? 'text-emerald-950 font-bold bg-emerald-100'
-              : 'text-emerald-800/80 hover:text-emerald-950 active:scale-95'
+              ? 'text-brand-950 font-bold bg-brand-100'
+              : 'text-brand-800/80 hover:text-brand-950 active:scale-95'
           }`}
         >
           <div className="relative">
-            <Laptop className={`w-4 h-4 mb-0.5 ${activeTab === 'manage-devices' ? 'text-emerald-700 stroke-[2.5]' : 'text-emerald-600/70'}`} />
-            <span className="absolute -top-1 -right-2 px-1 py-0.2 bg-emerald-950 text-white rounded-full text-[8px] font-mono font-bold leading-tight">
+            <Laptop className={`w-4 h-4 mb-0.5 ${activeTab === 'manage-devices' ? 'text-[#F4364A] stroke-[2.5]' : 'text-brand-600/70'}`} />
+            <span className="absolute -top-1 -right-2 px-1 py-0.2 bg-[#F4364A] text-white rounded-full text-[8px] font-mono font-bold leading-tight">
               {session.linkedDevices?.length || 1}
             </span>
           </div>
           <span>Devices</span>
         </button>
 
-        <button
+        {canBuyPlans && (<button
           type="button"
           onClick={() => setActiveTab('buy-plan')}
           className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-semibold transition-all cursor-pointer select-none relative min-w-[56px] ${
             activeTab === 'buy-plan'
-              ? 'text-emerald-950 font-bold bg-emerald-100'
-              : 'text-emerald-800/80 hover:text-emerald-950 active:scale-95'
+              ? 'text-brand-950 font-bold bg-brand-100'
+              : 'text-brand-800/80 hover:text-brand-950 active:scale-95'
           }`}
         >
           <div className="relative">
-            <ShoppingCart className={`w-4 h-4 mb-0.5 ${activeTab === 'buy-plan' ? 'text-emerald-700 stroke-[2.5]' : 'text-emerald-600/70'}`} />
-            {(!session.daysLeft || session.daysLeft === 0) && (
-              <span className="absolute -top-1 -right-2 w-2 h-2 rounded-full bg-emerald-600 ring-2 ring-white animate-pulse" />
+            <ShoppingCart className={`w-4 h-4 mb-0.5 ${activeTab === 'buy-plan' ? 'text-[#F4364A] stroke-[2.5]' : 'text-brand-600/70'}`} />
+            {canBuyPlans && (!session.daysLeft || session.daysLeft === 0) && (
+              <span className="absolute -top-1 -right-2 w-2 h-2 rounded-full bg-[#F4364A] ring-2 ring-white animate-pulse" />
             )}
           </div>
           <span>Buy</span>
-        </button>
+        </button>)}
 
         <button
           type="button"
           onClick={() => setActiveTab('profile')}
           className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-semibold transition-all cursor-pointer select-none min-w-[56px] ${
             activeTab === 'profile'
-              ? 'text-emerald-950 font-bold bg-emerald-100'
-              : 'text-emerald-800/80 hover:text-emerald-950 active:scale-95'
+              ? 'text-brand-950 font-bold bg-brand-100'
+              : 'text-brand-800/80 hover:text-brand-950 active:scale-95'
           }`}
         >
-          <User className={`w-4 h-4 mb-0.5 ${activeTab === 'profile' ? 'text-emerald-700 stroke-[2.5]' : 'text-emerald-600/70'}`} />
+          <User className={`w-4 h-4 mb-0.5 ${activeTab === 'profile' ? 'text-[#F4364A] stroke-[2.5]' : 'text-brand-600/70'}`} />
           <span>Profile</span>
         </button>
 
@@ -1708,11 +1739,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           onClick={() => setActiveTab('settings')}
           className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[10px] font-semibold transition-all cursor-pointer select-none min-w-[56px] ${
             activeTab === 'settings'
-              ? 'text-emerald-950 font-bold bg-emerald-100'
-              : 'text-emerald-800/80 hover:text-emerald-950 active:scale-95'
+              ? 'text-brand-950 font-bold bg-brand-100'
+              : 'text-brand-800/80 hover:text-brand-950 active:scale-95'
           }`}
         >
-          <SettingsIcon className={`w-4 h-4 mb-0.5 ${activeTab === 'settings' ? 'text-emerald-700 stroke-[2.5]' : 'text-emerald-600/70'}`} />
+          <SettingsIcon className={`w-4 h-4 mb-0.5 ${activeTab === 'settings' ? 'text-[#F4364A] stroke-[2.5]' : 'text-brand-600/70'}`} />
           <span>Settings</span>
         </button>
       </nav>
