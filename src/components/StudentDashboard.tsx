@@ -40,6 +40,18 @@ import { DATA_PLANS } from '../data/mockData';
 import { PaymentModal } from './PaymentModal';
 import { DeviceMacModal } from './DeviceMacModal';
 import { BrandLogo } from './BrandLogo';
+import {
+  apiAddDevice,
+  apiChangePassword,
+  apiDeleteDevice,
+  apiGetMe,
+  apiListPlans,
+  apiUpdateDevice,
+  apiUpdateMe,
+  mapMeToSession,
+  PlanOut,
+} from '../lib/api';
+import { getCapturedDeviceInfo } from '../utils/deviceInfo';
 
 interface StudentDashboardProps {
   session: UserSession;
@@ -86,13 +98,99 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
   const [editingDeviceName, setEditingDeviceName] = useState('');
 
-  // Auto-renew state
+  // Auto-renew & Live Plans state
   const [autoRenew, setAutoRenew] = useState(session.autoRenew ?? true);
+  const [plans, setPlans] = useState<DataPlan[]>(DATA_PLANS);
+
+  // Async action loading states
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const [isSubmittingDevice, setIsSubmittingDevice] = useState(false);
 
   // Profile Edit State
   const [isEditingProfile, setIsEditingProfile] = useState(false);
-  const [profilePhone, setProfilePhone] = useState(session.phone || '08123456789');
+  const [profilePhone, setProfilePhone] = useState(session.phone || '');
   const [profileEmail, setProfileEmail] = useState(session.email || '');
+
+  // Keep local form fields synced with updated backend session
+  useEffect(() => {
+    setAutoRenew(session.autoRenew ?? true);
+    setProfilePhone(session.phone || '');
+    setProfileEmail(session.email || '');
+  }, [session.autoRenew, session.phone, session.email]);
+
+  // Fetch live plans from FastAPI backend
+  useEffect(() => {
+    let active = true;
+    const mapBackendPlans = (backendPlans: PlanOut[]): DataPlan[] => {
+      return backendPlans.map((bp) => {
+        const template = DATA_PLANS.find((p) => p.id === bp.id);
+        const days = Math.max(1, Math.round(bp.duration_hours / 24));
+        const durationLabel = `${days} ${days === 1 ? 'Day' : 'Days'} (${bp.duration_hours} Hours)`;
+        const category =
+          days <= 2
+            ? '2-days'
+            : days <= 7
+              ? 'weekly'
+              : days <= 14
+                ? 'bi-weekly'
+                : 'monthly';
+
+        if (template) {
+          return {
+            ...template,
+            title: bp.title || template.title,
+            priceNaira: bp.price_naira,
+            duration: durationLabel,
+            validity: durationLabel,
+            popular: bp.popular,
+            speedLimit: bp.speed_limit_mbps ? `Up to ${bp.speed_limit_mbps} Mbps` : template.speedLimit,
+          };
+        }
+
+        return {
+          id: bp.id,
+          title: bp.title,
+          tagline: `Continuous ${bp.duration_hours}-hour unlimited campus internet access.`,
+          duration: durationLabel,
+          validity: durationLabel,
+          priceNaira: bp.price_naira,
+          popular: bp.popular,
+          speedLimit: bp.speed_limit_mbps ? `Up to ${bp.speed_limit_mbps} Mbps` : 'High-Speed Unlimited',
+          category,
+          isUnlimited: true,
+          features: [
+            'Unlimited High-Speed Campus Internet',
+            `Continuous ${bp.duration_hours} Hours Validity from Activation`,
+            'No Data Limits or Megabyte Caps',
+            'Bound directly to this Device MAC Address',
+          ],
+        };
+      });
+    };
+
+    apiListPlans()
+      .then((backendPlans) => {
+        if (active && Array.isArray(backendPlans) && backendPlans.length > 0) {
+          setPlans(mapBackendPlans(backendPlans));
+        }
+      })
+      .catch(() => {
+        // Fallback to built-in plan metadata if network temporarily fails
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const refreshSessionFromServer = async () => {
+    const me = await apiGetMe();
+    const updated = mapMeToSession(me, getCapturedDeviceInfo());
+    onUpdateSession(updated);
+    return updated;
+  };
 
   // Settings: Password Update Form State
   const [currentPassword, setCurrentPassword] = useState('');
@@ -108,31 +206,54 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [smsAlerts, setSmsAlerts] = useState(true);
   const [emailReceipts, setEmailReceipts] = useState(true);
 
-  // Handle Auto-Renew Toggle
-  const handleToggleAutoRenew = () => {
+  // Handle Auto-Renew Toggle for primary/current device
+  const handleToggleAutoRenew = async () => {
     const nextVal = !autoRenew;
-    setAutoRenew(nextVal);
-    onUpdateSession({
-      ...session,
-      autoRenew: nextVal,
-    });
-    showToast(
-      nextVal
-        ? 'Auto-Renew is now ON. Plan will renew automatically on expiry.'
-        : 'Auto-Renew is now OFF. Plan will expire at the end of the period.'
-    );
+    const currentDevice =
+      session.linkedDevices.find((d) => d.isCurrentDevice || d.macAddress === session.macAddress) ||
+      session.linkedDevices[0];
+
+    try {
+      if (currentDevice && typeof currentDevice.backendId === 'number') {
+        await apiUpdateDevice(currentDevice.backendId, { auto_renew: nextVal });
+        await refreshSessionFromServer();
+      } else {
+        setAutoRenew(nextVal);
+        onUpdateSession({
+          ...session,
+          autoRenew: nextVal,
+        });
+      }
+      showToast(
+        nextVal
+          ? 'Auto-Renew is now ON. Plan will renew automatically on expiry.'
+          : 'Auto-Renew is now OFF. Plan will expire at the end of the period.'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to update auto-renew setting.');
+    }
   };
 
   // Handle Profile Save
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    onUpdateSession({
-      ...session,
-      phone: profilePhone.trim(),
-      email: profileEmail.trim(),
-    });
-    setIsEditingProfile(false);
-    showToast('Profile updated successfully!');
+    setProfileError(null);
+    setIsSavingProfile(true);
+    try {
+      const updatedMe = await apiUpdateMe({
+        phone: profilePhone.trim() || null,
+        email: profileEmail.trim() || null,
+      });
+      onUpdateSession(mapMeToSession(updatedMe, getCapturedDeviceInfo()));
+      setIsEditingProfile(false);
+      showToast('Profile updated successfully!');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not update profile.';
+      setProfileError(msg);
+      showToast(msg);
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   // Password Strength Calculation (6+ characters check)
@@ -165,7 +286,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const strength = calculatePasswordStrength();
 
   // Handle Password Update Form Submit
-  const handleUpdatePassword = (e: React.FormEvent) => {
+  const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setPasswordErrorMessage(null);
     setPasswordSuccessMessage(null);
@@ -183,70 +304,60 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       return;
     }
 
-    // Success simulation
-    setPasswordSuccessMessage('Your MAPOLY WiFi portal password has been updated successfully!');
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmNewPassword('');
-    showToast('Password changed successfully.');
+    setIsUpdatingPassword(true);
+    try {
+      const res = await apiChangePassword({
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      setPasswordSuccessMessage(
+        res.message || 'Your MAPOLY WiFi portal password has been updated successfully!'
+      );
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      showToast('Password changed successfully.');
+    } catch (err) {
+      setPasswordErrorMessage(
+        err instanceof Error ? err.message : 'Unable to update password. Please check your current password.'
+      );
+    } finally {
+      setIsUpdatingPassword(false);
+    }
   };
 
-  // Manual Quick Renew Simulation
+  // Navigate to Buy Plan for current session
   const handleQuickRenewNow = () => {
-    const updated = {
-      ...session,
-      daysLeft: (session.daysLeft || 0) + 7,
-      isUnlimitedData: true,
-    };
-    onUpdateSession(updated);
-    showToast(`Plan extended! Added 7 days of unlimited high-speed access.`);
+    if (!canBuyPlans) return;
+    setSelectedTargetDevice(null);
+    setActiveTab('buy-plan');
+    showToast('Select a plan to activate or extend your WiFi access.');
   };
 
   // Toggle Auto-Renew for any specific device on the account
-  const handleToggleDeviceAutoRenew = (deviceId: string) => {
-    const updatedDevices = (session.linkedDevices || []).map((d) => {
-      if (d.id === deviceId) {
-        const nextVal = !(d.autoRenew ?? true);
-        showToast(
-          nextVal
-            ? `Auto-renew turned ON for "${d.name}".`
-            : `Auto-renew turned OFF for "${d.name}".`
+  const handleToggleDeviceAutoRenew = async (device: LinkedDevice) => {
+    const nextVal = !(device.autoRenew ?? true);
+    try {
+      if (typeof device.backendId === 'number') {
+        await apiUpdateDevice(device.backendId, { auto_renew: nextVal });
+        await refreshSessionFromServer();
+      } else {
+        const updatedDevices = (session.linkedDevices || []).map((d) =>
+          d.id === device.id ? { ...d, autoRenew: nextVal } : d
         );
-        return {
-          ...d,
-          autoRenew: nextVal,
-        };
+        onUpdateSession({
+          ...session,
+          linkedDevices: updatedDevices,
+        });
       }
-      return d;
-    });
-
-    onUpdateSession({
-      ...session,
-      linkedDevices: updatedDevices,
-    });
-  };
-
-  // Quick renew a specific device (+7 days)
-  const handleQuickRenewDevice = (device: LinkedDevice) => {
-    const updatedDevices = (session.linkedDevices || []).map((d) => {
-      if (d.id === device.id) {
-        const nextDays = (d.daysLeft || 0) + 7;
-        const futureDate = new Date(Date.now() + nextDays * 24 * 60 * 60 * 1000);
-        return {
-          ...d,
-          daysLeft: nextDays,
-          expiryDateFormatted: futureDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + ', 23:59 WAT',
-          status: 'active' as const,
-        };
-      }
-      return d;
-    });
-
-    onUpdateSession({
-      ...session,
-      linkedDevices: updatedDevices,
-    });
-    showToast(`Extended ${device.name} by +7 days of unlimited access!`);
+      showToast(
+        nextVal
+          ? `Auto-renew turned ON for "${device.name}".`
+          : `Auto-renew turned OFF for "${device.name}".`
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update device auto-renew.');
+    }
   };
 
   // Trigger Plan Update / Purchase for this specific device
@@ -256,73 +367,84 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     showToast(`Select a duration pass below for "${device.name}" (MAC: ${device.macAddress}).`);
   };
 
-  // Add a new device
-  const handleAddNewDevice = (e: React.FormEvent) => {
+  // Add a new device via FastAPI POST /api/devices
+  const handleAddNewDevice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newDeviceName.trim()) {
       showToast('Please provide a name for the device.');
       return;
     }
-    const maxAllowed = session.maxDevices || 2;
-    if (session.linkedDevices && session.linkedDevices.length >= maxAllowed) {
-      showToast(`Device limit reached (${maxAllowed} max for your account). Unlink an old device first.`);
+
+    const cleanMac = newDeviceMac.trim().toUpperCase();
+    if (!cleanMac) {
+      showToast('Please provide a valid MAC address.');
       return;
     }
 
-    const cleanMac = newDeviceMac.trim().toUpperCase() || '58:91:CF:7B:33:0A';
-    const newDev: LinkedDevice = {
-      id: `dev_${Date.now()}`,
-      name: newDeviceName.trim(),
-      deviceType: newDeviceType,
-      macAddress: cleanMac,
-      ipAddress: `10.42.18.${Math.floor(110 + Math.random() * 80)}`,
-      isCurrentDevice: false,
-      boundPlan: 'No Active Plan',
-      daysLeft: 0,
-      autoRenew: false,
-      boundAt: 'Today',
-      status: 'idle',
-      lastSeen: 'Just now',
-    };
-
-    const updated = [...(session.linkedDevices || []), newDev];
-    onUpdateSession({
-      ...session,
-      activeDevices: updated.length,
-      linkedDevices: updated,
-    });
-    setIsAddingDevice(false);
-    setNewDeviceName('Study Laptop');
-    showToast(`Device "${newDev.name}" added to account! You can now subscribe a plan for it.`);
+    setIsSubmittingDevice(true);
+    try {
+      await apiAddDevice({
+        name: newDeviceName.trim(),
+        mac: cleanMac,
+      });
+      await refreshSessionFromServer();
+      setIsAddingDevice(false);
+      setNewDeviceName('Study Laptop');
+      showToast(`Device "${newDeviceName.trim()}" added to account! You can now subscribe a plan for it.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to authorize new device.');
+    } finally {
+      setIsSubmittingDevice(false);
+    }
   };
 
-  // Unlink device
-  const handleUnlinkDevice = (deviceId: string, deviceName: string) => {
+  // Unlink device via FastAPI DELETE /api/devices/{device_id}
+  const handleUnlinkDevice = async (device: LinkedDevice) => {
     if ((session.linkedDevices || []).length <= 1) {
       showToast('Cannot remove the primary device. At least one device must remain on the account.');
       return;
     }
-    const updated = (session.linkedDevices || []).filter((d) => d.id !== deviceId);
-    onUpdateSession({
-      ...session,
-      activeDevices: updated.length,
-      linkedDevices: updated,
-    });
-    showToast(`"${deviceName}" unlinked. Device slot freed.`);
+
+    try {
+      if (typeof device.backendId === 'number') {
+        await apiDeleteDevice(device.backendId);
+        await refreshSessionFromServer();
+      } else {
+        const updated = (session.linkedDevices || []).filter((d) => d.id !== device.id);
+        onUpdateSession({
+          ...session,
+          activeDevices: updated.length,
+          linkedDevices: updated,
+        });
+      }
+      showToast(`"${device.name}" unlinked. Device slot freed.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not unlink device.');
+    }
   };
 
-  // Save renamed device
-  const handleSaveRename = (deviceId: string) => {
-    if (!editingDeviceName.trim()) return;
-    const updated = (session.linkedDevices || []).map((d) =>
-      d.id === deviceId ? { ...d, name: editingDeviceName.trim() } : d
-    );
-    onUpdateSession({
-      ...session,
-      linkedDevices: updated,
-    });
-    setEditingDeviceId(null);
-    showToast('Device name updated.');
+  // Save renamed device via FastAPI PATCH /api/devices/{device_id}
+  const handleSaveRename = async (device: LinkedDevice) => {
+    const trimmed = editingDeviceName.trim();
+    if (!trimmed) return;
+    try {
+      if (typeof device.backendId === 'number') {
+        await apiUpdateDevice(device.backendId, { name: trimmed });
+        await refreshSessionFromServer();
+      } else {
+        const updated = (session.linkedDevices || []).map((d) =>
+          d.id === device.id ? { ...d, name: trimmed } : d
+        );
+        onUpdateSession({
+          ...session,
+          linkedDevices: updated,
+        });
+      }
+      setEditingDeviceId(null);
+      showToast('Device name updated.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not rename device.');
+    }
   };
 
   const handleOpenBuyPlan = (plan: DataPlan) => {
@@ -330,7 +452,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     setIsPaymentModalOpen(true);
   };
 
-  const handlePaymentComplete = (receipt: PaymentReceipt, updatedSession: UserSession) => {
+  const handlePaymentComplete = (_receipt: PaymentReceipt, updatedSession: UserSession) => {
     setIsPaymentModalOpen(false);
     setSelectedTargetDevice(null);
     onUpdateSession(updatedSession);
@@ -465,7 +587,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         ? 'bg-[#F4364A] text-white'
                         : 'bg-brand-700 text-white border border-white/25'
                     }`}>
-                      {session.linkedDevices?.length || 1}/{session.maxDevices || 2}
+                      {session.linkedDevices?.length || 1} · ∞
                     </span>
                   </button>
 
@@ -619,7 +741,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     ? 'bg-[#F4364A] text-white'
                     : 'bg-brand-700 text-white border border-white/25'
                 }`}>
-                  {session.linkedDevices?.length || 1}/{session.maxDevices || 2}
+                  {session.linkedDevices?.length || 1} · ∞
                 </span>
               </button>
 
@@ -826,12 +948,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     )}
                   </button>
 
-                  <button
-                    onClick={handleQuickRenewNow}
-                    className="px-3.5 py-2 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer whitespace-nowrap text-center"
-                  >
-                    Renew Now (+7 Days)
-                  </button>
+                  {canBuyPlans && (
+                    <button
+                      onClick={handleQuickRenewNow}
+                      className="px-3.5 py-2 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer whitespace-nowrap text-center"
+                    >
+                      Renew / Buy Plan
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -840,7 +964,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             <div className="border border-brand-200 rounded-2xl p-5 bg-white text-brand-950">
               <div className="flex items-center justify-between mb-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-brand-950">
-                  Registered Devices on This Account (1 of {session.maxDevices || 2} Active)
+                  Registered Devices on This Account ({session.linkedDevices?.length || 1} Active · Unlimited Devices)
                 </h4>
               </div>
 
@@ -867,15 +991,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     <Laptop className="w-5 h-5 text-brand-700" />
                     <div>
                       <span className="text-xs font-bold text-brand-950 block">
-                        Secondary Device (Laptop / Tablet)
+                        Additional Devices (Laptop / Tablet / Phone)
                       </span>
                       <span className="text-[11px] font-mono text-brand-700">
-                        Slot available · Connect to bind MAC address
+                        Unlimited devices allowed · Connect any device to bind MAC address
                       </span>
                     </div>
                   </div>
                   <span className="text-[11px] text-brand-800 font-semibold bg-brand-50 px-2.5 py-0.5 rounded border border-brand-200">
-                    Available Slot
+                    Unlimited
                   </span>
                 </div>
               </div>
@@ -893,26 +1017,24 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <span className="px-2 py-0.5 rounded-full bg-brand-700 text-white font-mono text-[10px] font-bold uppercase tracking-wider border border-white/25">
-                    {session.linkedDevices?.length || 1} of {session.maxDevices || 2} Slots Used
+                    {session.linkedDevices?.length || 1} Linked · Unlimited Devices
                   </span>
                   <span className="text-xs text-white/90">· {session.userType || 'student'} Account</span>
                 </div>
                 <h3 className="text-lg font-bold text-white">Active Device Management</h3>
                 <p className="text-xs text-white/90 max-w-xl mt-0.5">
-                  View all devices linked to this account, check their current duration plans, toggle individual auto-renewals, or assign new plans.
+                  View all devices linked to this account, check their current duration plans, toggle individual auto-renewals, or assign new plans. Unlimited devices supported per account.
                 </p>
               </div>
 
-              {(session.linkedDevices?.length || 1) < (session.maxDevices || 2) && (
-                <button
-                  type="button"
-                  onClick={() => setIsAddingDevice(!isAddingDevice)}
-                  className="px-4 py-2.5 bg-white hover:bg-brand-50 active:scale-[0.98] text-[#F4364A] font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap self-start sm:self-auto"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{isAddingDevice ? 'Cancel Adding' : 'Add Secondary Device'}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setIsAddingDevice(!isAddingDevice)}
+                className="px-4 py-2.5 bg-white hover:bg-brand-50 active:scale-[0.98] text-[#F4364A] font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap self-start sm:self-auto"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{isAddingDevice ? 'Cancel Adding' : 'Add Device'}</span>
+              </button>
             </div>
 
             {/* Inline Add Device Form Modal/Card */}
@@ -921,10 +1043,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <div className="flex items-center justify-between pb-2 border-b border-brand-200">
                   <div className="flex items-center gap-2">
                     <Plus className="w-4 h-4 text-[#F4364A]" />
-                    <h4 className="text-sm font-bold text-brand-950">Add Secondary Device to Account</h4>
+                    <h4 className="text-sm font-bold text-brand-950">Add New Device to Account</h4>
                   </div>
                   <span className="text-[11px] text-brand-800 font-bold">
-                    Slot {(session.linkedDevices?.length || 1) + 1} of {session.maxDevices || 2}
+                    Device #{(session.linkedDevices?.length || 1) + 1} · Unlimited
                   </span>
                 </div>
 
@@ -983,10 +1105,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 text-xs font-bold text-white bg-[#F4364A] hover:bg-brand-700 rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5"
+                    disabled={isSubmittingDevice}
+                    className="px-4 py-2 text-xs font-bold text-white bg-[#F4364A] hover:bg-brand-700 rounded-lg shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    <span>Confirm & Authorize Device</span>
+                    <span>{isSubmittingDevice ? 'Authorizing...' : 'Confirm & Authorize Device'}</span>
                   </button>
                 </div>
               </form>
@@ -1056,7 +1179,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                               />
                               <button
                                 type="button"
-                                onClick={() => handleSaveRename(device.id)}
+                                onClick={() => handleSaveRename(device)}
                                 className="p-1 bg-[#F4364A] text-white rounded hover:bg-brand-700 cursor-pointer"
                                 title="Save name"
                               >
@@ -1155,7 +1278,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           if (isCurrent) {
                             handleToggleAutoRenew();
                           } else {
-                            handleToggleDeviceAutoRenew(device.id);
+                            handleToggleDeviceAutoRenew(device);
                           }
                         }}
                         className="flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-brand-50 text-brand-950 text-xs font-bold rounded-xl border border-brand-300 shadow-2xs transition-all cursor-pointer"
@@ -1176,37 +1299,23 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
                       {/* Right: Actions Group */}
                       <div className="flex items-center gap-2">
-                        {/* Quick Renew +7 Days */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (isCurrent) {
-                              handleQuickRenewNow();
-                            } else {
-                              handleQuickRenewDevice(device);
-                            }
-                          }}
-                          className="px-3 py-2 bg-brand-100 hover:bg-brand-200 text-brand-950 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap"
-                          title="Quickly add 7 days"
-                        >
-                          +7 Days
-                        </button>
-
                         {/* Update / Change Plan for this Device */}
-                        <button
-                          type="button"
-                          onClick={() => handleStartDevicePlanUpdate(device)}
-                          className="px-4 py-2 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
-                        >
-                          <CreditCard className="w-3.5 h-3.5" />
-                          <span>{effectiveDays > 0 ? 'Update Plan' : 'Subscribe Plan'}</span>
-                        </button>
+                        {canBuyPlans && (
+                          <button
+                            type="button"
+                            onClick={() => handleStartDevicePlanUpdate(device)}
+                            className="px-4 py-2 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                            <span>{effectiveDays > 0 ? 'Update Plan' : 'Subscribe Plan'}</span>
+                          </button>
+                        )}
 
                         {/* Unlink Device if not primary */}
                         {!isCurrent && (
                           <button
                             type="button"
-                            onClick={() => handleUnlinkDevice(device.id, device.name)}
+                            onClick={() => handleUnlinkDevice(device)}
                             className="p-2 text-brand-800 hover:text-brand-950 hover:bg-brand-100 rounded-xl transition-colors cursor-pointer"
                             title="Unlink and disconnect this device"
                           >
@@ -1286,7 +1395,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
             {/* Plans Grid: 2 Days, Weekly, Bi-Weekly, Monthly */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {DATA_PLANS.map((plan) => (
+              {plans.map((plan) => (
                 <div
                   key={plan.id}
                   className={`bg-white rounded-2xl p-6 border transition-all flex flex-col justify-between shadow-xs relative ${
@@ -1371,17 +1480,23 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
             {isEditingProfile ? (
               <form onSubmit={handleSaveProfile} className="space-y-4 bg-brand-50/50 p-6 rounded-2xl border border-brand-200">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {profileError && (
+                  <div className="p-3 bg-white border-2 border-[#F4364A] rounded-xl text-brand-950 text-xs flex items-center gap-2 font-semibold">
+                    <AlertCircle className="w-4 h-4 text-[#F4364A] shrink-0" />
+                    <span>{profileError}</span>
+                  </div>
+                )}
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-brand-900 mb-1.5">
                       Phone Number
                     </label>
                     <input
                       type="tel"
-                      required
                       value={profilePhone}
                       onChange={(e) => setProfilePhone(e.target.value)}
+                      placeholder="e.g. 08123456789"
                       className="w-full px-3.5 py-2.5 bg-white border border-brand-300 rounded-xl text-sm text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A] font-mono"
                     />
                   </div>
@@ -1403,10 +1518,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <div className="pt-2">
                   <button
                     type="submit"
-                    className="px-5 py-2.5 bg-[#F4364A] hover:bg-brand-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                    disabled={isSavingProfile}
+                    className="px-5 py-2.5 bg-[#F4364A] hover:bg-brand-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <Save className="w-4 h-4" />
-                    <span>Save Profile Changes</span>
+                    <span>{isSavingProfile ? 'Saving...' : 'Save Profile Changes'}</span>
                   </button>
                 </div>
               </form>
@@ -1613,9 +1729,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <div className="pt-2">
                   <button
                     type="submit"
-                    className="px-5 py-2.5 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
+                    disabled={isUpdatingPassword}
+                    className="px-5 py-2.5 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-50"
                   >
-                    Update Password
+                    {isUpdatingPassword ? 'Updating Password...' : 'Update Password'}
                   </button>
                 </div>
               </form>
@@ -1752,6 +1869,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         plan={selectedPlanForPayment}
         currentSession={session}
         targetDeviceId={selectedTargetDevice?.id}
+        targetDeviceBackendId={selectedTargetDevice?.backendId}
         targetDeviceMac={selectedTargetDevice?.macAddress}
         targetDeviceName={selectedTargetDevice?.name}
         onClose={() => {

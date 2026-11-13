@@ -1,5 +1,6 @@
 export interface LinkedDevice {
   id: string;
+  backendId?: number;
   name: string;
   deviceType?: 'phone' | 'laptop' | 'tablet' | 'other';
   macAddress: string;
@@ -17,7 +18,7 @@ export interface LinkedDevice {
 
 export interface UserSession {
   isLoggedIn: boolean;
-  userType: 'student' | 'lecturer' | 'visitor' | 'gated';
+  userType: 'student' | 'lecturer' | 'guest' | 'gated';
   matricNo: string;
   email?: string;
   department?: string;
@@ -39,7 +40,7 @@ export interface UserSession {
   macAddress: string;
   macDetectionSource?: string;
   activeDevices: number;
-  maxDevices: number;
+  maxDevices?: number;
   linkedDevices: LinkedDevice[];
 }
 

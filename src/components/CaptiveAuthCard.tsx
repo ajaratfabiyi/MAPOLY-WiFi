@@ -28,6 +28,7 @@ import { UserSession } from '../types';
 import { getCapturedDeviceInfo } from '../utils/deviceInfo';
 import { DeviceMacModal } from './DeviceMacModal';
 import { BrandLogo } from './BrandLogo';
+import { apiGetMe, apiLogin, apiRegister, mapMeToSession } from '../lib/api';
 
 interface CaptiveAuthCardProps {
   onLoginSuccess: (
@@ -54,7 +55,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
 
   // Sign up form state
-  const [regUserType, setRegUserType] = useState<'student' | 'lecturer' | 'visitor' | 'gated'>('student');
+  const [regUserType, setRegUserType] = useState<'student' | 'lecturer' | 'guest' | 'gated'>('student');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
@@ -101,37 +102,43 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
   const strength = calculateStrength();
 
-  // Real login: verify credentials on the backend, then send the browser back to the MikroTik gateway
-  const handleApiLogin = async (email: string, password: string, apiUrl: string) => {
+  const redirectToMikrotik = (username: string, token: string) => {
+    const sep = deviceInfo.linkLogin.includes('?') ? '&' : '?';
+    const dst = deviceInfo.linkOrig ? `&dst=${encodeURIComponent(deviceInfo.linkOrig)}` : '';
+    window.location.href =
+      `${deviceInfo.linkLogin}${sep}username=${encodeURIComponent(username)}` +
+      `&password=${encodeURIComponent(token)}${dst}`;
+  };
+
+  // Real login against https://mapoly-wifi-backend.onrender.com/api/login
+  const handleApiLogin = async (email: string, password: string) => {
     try {
-      const res = await fetch(`${apiUrl}/api/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          password,
-          mac: deviceInfo.macAddress,
-          ip: deviceInfo.ipAddress,
-          deviceName: deviceInfo.deviceName,
-        }),
+      const data = await apiLogin({
+        email,
+        password,
+        mac: deviceInfo.macAddress,
+        ip: deviceInfo.ipAddress || null,
+        deviceName: deviceInfo.deviceName || null,
       });
-      const data = await res.json().catch(() => ({} as any));
-      if (!res.ok) {
-        setErrorMessage(data.detail || 'Invalid email or password.');
+
+      // If router gateway login URL and one-time RADIUS token are available for an active plan, hand off to MikroTik
+      if (data.has_active_plan && data.token && deviceInfo.linkLogin) {
+        redirectToMikrotik(data.username || email, data.token);
         return;
       }
-      if (!deviceInfo.linkLogin) {
-        setErrorMessage('Gateway login address is missing. Please reconnect to MAPOLY WiFi and try again.');
-        return;
-      }
-      // Hand the one-time token to the router, which opens internet access for this MAC
-      const sep = deviceInfo.linkLogin.includes('?') ? '&' : '?';
-      const dst = deviceInfo.linkOrig ? `&dst=${encodeURIComponent(deviceInfo.linkOrig)}` : '';
-      window.location.href =
-        `${deviceInfo.linkLogin}${sep}username=${encodeURIComponent(data.username || email)}` +
-        `&password=${encodeURIComponent(data.token)}${dst}`;
-    } catch {
-      setErrorMessage('Could not reach the MAPOLY login server. Check your connection and try again.');
+
+      // Otherwise fetch full profile + devices from /api/me and open the dashboard
+      setAuthStatusMessage('Loading your account & device status...');
+      const me = await apiGetMe();
+      const session = mapMeToSession(me, deviceInfo);
+      const needsPlan = !data.has_active_plan && session.userType !== 'gated';
+      onLoginSuccess(session, needsPlan ? 'buy-plan' : 'overview');
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Could not reach the MAPOLY login server. Check your connection and try again.'
+      );
     } finally {
       setIsSubmitting(false);
       setAuthStatusMessage(null);
@@ -160,173 +167,69 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
       setErrorMessage('Password must be at least 6 characters.');
       return;
     }
-
-    const apiUrl = import.meta.env.VITE_API_URL as string | undefined;
-    if (apiUrl) {
-      if (!deviceInfo.isRouterCaptured) {
-        setErrorMessage('This device was not detected by the campus gateway. Please connect to MAPOLY WiFi and open the portal again.');
-        return;
-      }
-      setIsSubmitting(true);
-      setAuthStatusMessage('Connecting to MAPOLY Core RADIUS Gateway...');
-      handleApiLogin(identifier, loginPassword, apiUrl);
-      return;
-    }
-    if (!import.meta.env.DEV) {
-      setErrorMessage('The login server is not configured yet. Please try again later.');
+    if (!deviceInfo.macAddress) {
+      setErrorMessage(
+        'This device was not detected by the campus gateway. Please connect to MAPOLY WiFi and open the portal again.'
+      );
       return;
     }
 
     setIsSubmitting(true);
     setAuthStatusMessage('Connecting to MAPOLY Core RADIUS Gateway...');
-
-    setTimeout(() => {
-      setAuthStatusMessage('Authenticating identity & verifying credentials...');
-      setTimeout(() => {
-        setIsSubmitting(false);
-        setAuthStatusMessage(null);
-
-        // Check if there is a registered user stored in localStorage
-        try {
-          const stored = localStorage.getItem('mapoly_user_accounts');
-          if (stored) {
-            const accounts = JSON.parse(stored);
-            const found = accounts.find(
-              (acc: any) =>
-                (acc.email || '').toLowerCase() === identifier.toLowerCase() &&
-                acc.password === loginPassword
-            );
-
-            if (found) {
-              const session: UserSession = {
-                isLoggedIn: true,
-                userType: found.userType || 'student',
-                matricNo: found.matricNo,
-                email: found.email,
-                department: found.department || 'Computer Science',
-                level: found.level || 'ND I',
-                phone: found.phone || '08123456789',
-                planName: found.planName || 'No Plan Subscribed',
-                durationLabel: found.durationLabel || '',
-                isUnlimitedData: true,
-                dataRemainingGB: 0,
-                dataTotalGB: 0,
-                connectedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                expiresAt: found.expiresAt || 'No Active Subscription',
-                daysLeft: found.daysLeft ?? 0,
-                hoursLeft: found.hoursLeft ?? 0,
-                expiryDateFormatted: found.expiryDateFormatted || 'No active plan',
-                autoRenew: found.autoRenew ?? false,
-                deviceName: deviceInfo.deviceName,
-                ipAddress: deviceInfo.ipAddress,
-                macAddress: deviceInfo.macAddress,
-                macDetectionSource: deviceInfo.captureSource,
-                activeDevices: 1,
-                maxDevices: 2,
-                linkedDevices: [
-                  {
-                    id: 'dev_user_1',
-                    name: `${deviceInfo.deviceName} (Active)`,
-                    macAddress: deviceInfo.macAddress,
-                    ipAddress: deviceInfo.ipAddress,
-                    isCurrentDevice: true,
-                    boundPlan: found.planName || 'No Active Plan',
-                    boundAt: 'Today',
-                    status: 'active',
-                  },
-                ],
-              };
-              onLoginSuccess(session);
-              return;
-            }
-          }
-        } catch {
-          // localStorage fallback
-        }
-
-        // Generic login fallback for any student/user who hasn't registered in this browser yet
-        const inferredType = 'visitor' as 'student' | 'lecturer' | 'visitor' | 'gated';
-
-        const session: UserSession = {
-          isLoggedIn: true,
-          userType: inferredType,
-          matricNo: '',
-          email: identifier,
-          department: inferredType === 'lecturer' ? 'Academic Faculty' : 'Computer Science',
-          level: inferredType === 'student' ? 'ND I' : 'Staff/Guest',
-          phone: '08123456789',
-          planName: 'No Plan Subscribed',
-          durationLabel: '',
-          isUnlimitedData: true,
-          dataRemainingGB: 0,
-          dataTotalGB: 0,
-          connectedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          expiresAt: 'No Active Subscription',
-          daysLeft: 0,
-          hoursLeft: 0,
-          expiryDateFormatted: 'No active plan',
-          autoRenew: false,
-          deviceName: deviceInfo.deviceName,
-          ipAddress: deviceInfo.ipAddress,
-          macAddress: deviceInfo.macAddress,
-          macDetectionSource: deviceInfo.captureSource,
-          activeDevices: 1,
-          maxDevices: 2,
-          linkedDevices: [
-            {
-              id: 'dev_1',
-              name: `${deviceInfo.deviceName} (Current)`,
-              deviceType: deviceInfo.deviceName.toLowerCase().includes('laptop') || deviceInfo.deviceName.toLowerCase().includes('macbook') || deviceInfo.deviceName.toLowerCase().includes('pc') ? 'laptop' : 'phone',
-              macAddress: deviceInfo.macAddress,
-              ipAddress: deviceInfo.ipAddress,
-              isCurrentDevice: true,
-              boundPlan: 'No Active Plan',
-              daysLeft: 0,
-              expiryDateFormatted: 'No active plan',
-              autoRenew: false,
-              boundAt: 'Today',
-              status: 'active',
-            },
-          ],
-        };
-
-        onLoginSuccess(session);
-      }, 700);
-    }, 600);
+    handleApiLogin(identifier, loginPassword);
   };
 
-  // Gated registration: the admin must have added the email first. Registration binds the device MAC.
-  const handleGatedRegister = async (email: string, password: string, apiUrl: string) => {
+  // Real registration against https://mapoly-wifi-backend.onrender.com/api/auth/register
+  const handleApiRegister = async (
+    userType: 'student' | 'lecturer' | 'guest' | 'gated',
+    email: string,
+    password: string
+  ) => {
     try {
-      const res = await fetch(`${apiUrl}/api/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_type: 'gated',
+      await apiRegister({
+        user_type: userType,
+        email,
+        password,
+        mac: deviceInfo.macAddress,
+        ip: deviceInfo.ipAddress || null,
+        deviceName: deviceInfo.deviceName || null,
+      });
+
+      setAuthStatusMessage('Account registered! Signing you in...');
+
+      try {
+        const loginRes = await apiLogin({
           email,
           password,
           mac: deviceInfo.macAddress,
-          ip: deviceInfo.ipAddress,
-          deviceName: deviceInfo.deviceName,
-        }),
-      });
-      const data = await res.json().catch(() => ({} as any));
-      if (!res.ok) {
-        setErrorMessage(
-          data.detail ||
-            'This email is not on the gated access list. Please contact the ICT admin to be added.'
-        );
-        return;
+          ip: deviceInfo.ipAddress || null,
+          deviceName: deviceInfo.deviceName || null,
+        });
+
+        if (loginRes.has_active_plan && loginRes.token && deviceInfo.linkLogin) {
+          redirectToMikrotik(loginRes.username || email, loginRes.token);
+          return;
+        }
+
+        const me = await apiGetMe();
+        const session = mapMeToSession(me, deviceInfo);
+        onLoginSuccess(session, userType === 'gated' ? 'overview' : 'buy-plan');
+      } catch {
+        setRegPassword('');
+        setRegConfirmPassword('');
+        setAuthMode('login');
+        setLoginIdentifier(email);
+        setLoginPassword('');
+        setErrorMessage('Registration complete! Please sign in with your email and password.');
       }
-      // Registration done: send the user to sign in so the router can grant access
-      setRegPassword('');
-      setRegConfirmPassword('');
-      setAuthMode('login');
-      setLoginIdentifier(email);
-      setLoginPassword('');
-      setErrorMessage('Your device is registered. Sign in with your email and password to connect.');
-    } catch {
-      setErrorMessage('Could not reach the MAPOLY login server. Check your connection and try again.');
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : userType === 'gated'
+            ? 'This email is not on the gated access list. Please contact the ICT admin to be added.'
+            : 'Could not complete registration. Please check your details and try again.'
+      );
     } finally {
       setIsSubmitting(false);
       setAuthStatusMessage(null);
@@ -338,27 +241,9 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
     e.preventDefault();
     setErrorMessage(null);
 
-    // Validation per user type
-    if (regUserType === 'student') {
-      if (!regEmail.trim() || !regEmail.includes('@')) {
-        setErrorMessage('Please enter a valid student email address.');
-        return;
-      }
-    } else if (regUserType === 'lecturer') {
-      if (!regEmail.trim() || !regEmail.includes('@')) {
-        setErrorMessage('Please enter your official institutional email.');
-        return;
-      }
-    } else if (regUserType === 'visitor') {
-      if (!regEmail.trim() || !regEmail.includes('@')) {
-        setErrorMessage('Please enter a valid email address.');
-        return;
-      }
-    } else if (regUserType === 'gated') {
-      if (!regEmail.trim() || !regEmail.includes('@')) {
-        setErrorMessage('Please enter a valid contact email address.');
-        return;
-      }
+    if (!regEmail.trim() || !regEmail.includes('@')) {
+      setErrorMessage('Please enter a valid email address.');
+      return;
     }
 
     // Password strength & match check (6 character minimum)
@@ -370,107 +255,20 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
       setErrorMessage('Passwords do not match. Please ensure both password fields are identical.');
       return;
     }
-
-    const apiUrl = import.meta.env.VITE_API_URL as string | undefined;
-    if (regUserType === 'gated' && apiUrl) {
-      if (!deviceInfo.isRouterCaptured) {
-        setErrorMessage('This device was not detected by the campus gateway. Please connect to MAPOLY WiFi and open the portal again.');
-        return;
-      }
-      setIsSubmitting(true);
-      setAuthStatusMessage('Registering your device...');
-      handleGatedRegister(regEmail.trim(), regPassword, apiUrl);
+    if (!deviceInfo.macAddress) {
+      setErrorMessage(
+        'This device was not detected by the campus gateway. Please connect to MAPOLY WiFi and open the portal again.'
+      );
       return;
     }
 
     setIsSubmitting(true);
-    setAuthStatusMessage(`Registering ${regUserType.toUpperCase()} in MAPOLY Directory...`);
-
-    setTimeout(() => {
-      setAuthStatusMessage('Granting high-speed wireless campus access...');
-      setTimeout(() => {
-        setIsSubmitting(false);
-        setAuthStatusMessage(null);
-
-        let finalIdentifier = '';
-
-        if (regUserType === 'student') {
-          finalIdentifier = regEmail.trim();
-        } else if (regUserType === 'lecturer') {
-          finalIdentifier = regEmail.trim();
-        } else if (regUserType === 'visitor') {
-          finalIdentifier = regEmail.trim();
-        } else if (regUserType === 'gated') {
-          finalIdentifier = regEmail.trim();
-        }
-
-        // Store newly registered account in localStorage so user can re-login later
-        try {
-          const currentStored = localStorage.getItem('mapoly_user_accounts');
-          const accountsList = currentStored ? JSON.parse(currentStored) : [];
-          accountsList.push({
-            userType: regUserType,
-            matricNo: finalIdentifier,
-            email: regEmail.trim(),
-            password: regPassword,
-            department: regUserType === 'student' ? 'Computer Science' : regUserType === 'lecturer' ? 'Academic Faculty' : regUserType === 'gated' ? 'Campus Security & Access' : 'Campus Guest',
-            level: regUserType === 'student' ? 'ND I' : 'Guest/Staff',
-            planName: 'No Plan Subscribed',
-            durationLabel: '',
-            daysLeft: 0,
-            hoursLeft: 0,
-          });
-          localStorage.setItem('mapoly_user_accounts', JSON.stringify(accountsList));
-        } catch {
-          // ignore localStorage error
-        }
-
-        const newSession: UserSession = {
-          isLoggedIn: true,
-          userType: regUserType,
-          matricNo: finalIdentifier,
-          email: regEmail.trim(),
-          department: regUserType === 'student' ? 'Computer Science' : regUserType === 'lecturer' ? 'Academic Faculty' : regUserType === 'gated' ? 'Campus Security & Access' : 'Campus Guest',
-          level: regUserType === 'student' ? 'ND I' : 'Guest/Staff',
-          phone: '08123456789',
-          planName: 'No Plan Subscribed',
-          durationLabel: '',
-          isUnlimitedData: true,
-          dataRemainingGB: 0,
-          dataTotalGB: 0,
-          connectedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          expiresAt: 'No Active Subscription',
-          daysLeft: 0,
-          hoursLeft: 0,
-          expiryDateFormatted: 'No active plan',
-          autoRenew: false,
-          deviceName: deviceInfo.deviceName,
-          ipAddress: deviceInfo.ipAddress,
-          macAddress: deviceInfo.macAddress,
-          macDetectionSource: deviceInfo.captureSource,
-          activeDevices: 1,
-          maxDevices: regUserType === 'lecturer' ? 3 : 2,
-          linkedDevices: [
-            {
-              id: 'dev_reg_1',
-              name: `${deviceInfo.deviceName} (Registered)`,
-              deviceType: deviceInfo.deviceName.toLowerCase().includes('laptop') || deviceInfo.deviceName.toLowerCase().includes('macbook') || deviceInfo.deviceName.toLowerCase().includes('pc') ? 'laptop' : 'phone',
-              macAddress: deviceInfo.macAddress,
-              ipAddress: deviceInfo.ipAddress,
-              isCurrentDevice: true,
-              boundPlan: 'No Active Plan',
-              daysLeft: 0,
-              expiryDateFormatted: 'No active plan',
-              autoRenew: false,
-              boundAt: 'Today',
-              status: 'active',
-            },
-          ],
-        };
-
-        onLoginSuccess(newSession, 'buy-plan');
-      }, 700);
-    }, 700);
+    setAuthStatusMessage(
+      regUserType === 'gated'
+        ? 'Registering your gated device...'
+        : `Registering ${regUserType.toUpperCase()} account...`
+    );
+    handleApiRegister(regUserType, regEmail.trim(), regPassword);
   };
 
   // Voucher Submission
@@ -528,7 +326,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           macAddress: deviceInfo.macAddress,
           macDetectionSource: deviceInfo.captureSource,
           activeDevices: 1,
-          maxDevices: 2,
           linkedDevices: [
             {
               id: 'dev_vouch_1',
@@ -616,8 +413,10 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                 </label>
                 <button
                   type="button"
-                  onClick={() => alert('To reset your MAPOLY WiFi password, please visit the ICT Directorate.')}
-                  className="text-xs text-brand-700 hover:text-brand-950 hover:underline"
+                  onClick={() =>
+                    setErrorMessage('To reset your MAPOLY WiFi password, please visit the ICT Directorate.')
+                  }
+                  className="text-xs text-brand-700 hover:text-brand-950 hover:underline cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -704,20 +503,20 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               <select
                 value={regUserType}
                 onChange={(e) => {
-                  setRegUserType(e.target.value as 'student' | 'lecturer' | 'visitor' | 'gated');
+                  setRegUserType(e.target.value as 'student' | 'lecturer' | 'guest' | 'gated');
                   setErrorMessage(null);
                 }}
                 className="w-full px-3.5 py-2.5 bg-white border border-brand-300 rounded-lg text-sm font-semibold text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A] cursor-pointer shadow-xs"
               >
                 <option value="student">Student (Polytechnic ND/HND Student)</option>
                 <option value="lecturer">Lecturer (Academic & Teaching Staff)</option>
-                <option value="visitor">Visitor (Campus Guest / Temporary Access)</option>
+                <option value="guest">Visitor / Guest (Temporary Campus Access)</option>
                 <option value="gated">Gated (Campus Pass / Gated Personnel)</option>
               </select>
               <p className="text-[11px] text-brand-800">
                 {regUserType === 'student' && 'Requires Student Email and Password.'}
                 {regUserType === 'lecturer' && 'Requires Institutional Email and Password.'}
-                {regUserType === 'visitor' && 'Quick guest registration: Email and Password only.'}
+                {regUserType === 'guest' && 'Quick guest registration: Email and Password only.'}
                 {regUserType === 'gated' && 'Requires Contact Email and Password.'}
               </p>
             </div>
@@ -774,11 +573,11 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               </>
             )}
 
-            {/* C. If its VISITOR: collect email and password & confirm */}
-            {regUserType === 'visitor' && (
+            {/* C. If its GUEST: collect email and password & confirm */}
+            {regUserType === 'guest' && (
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-brand-950 mb-1.5">
-                  Visitor Email Address
+                  Visitor / Guest Email Address
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-700">
@@ -794,7 +593,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   />
                 </div>
                 <p className="text-[11px] text-brand-800 mt-1">
-                  We send your temporary access token to this email address.
+                  Used to manage your campus WiFi passes and receipts.
                 </p>
               </div>
             )}

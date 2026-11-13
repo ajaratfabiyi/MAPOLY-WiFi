@@ -1,10 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { CaptiveAuthCard } from './components/CaptiveAuthCard';
 import { StudentDashboard } from './components/StudentDashboard';
 import { Footer } from './components/Footer';
 import { UserSession } from './types';
 import { getCapturedDeviceInfo } from './utils/deviceInfo';
+import {
+  apiGetMe,
+  apiLogout,
+  apiVerifyPayment,
+  mapMeToSession,
+} from './lib/api';
 
 export default function App() {
   const capturedDevice = getCapturedDeviceInfo();
@@ -33,11 +39,10 @@ export default function App() {
     macAddress: capturedDevice.macAddress,
     macDetectionSource: capturedDevice.captureSource,
     activeDevices: 0,
-    maxDevices: 1,
     linkedDevices: [],
   };
 
-  // Student Session State (starts logged out so the user sees "Welcome to MAPOLY WiFi" & login form first)
+  // Student Session State (starts logged out unless backend session cookie exists)
   const [session, setSession] = useState<UserSession>(defaultEmptySession);
   const [dashboardTab, setDashboardTab] = useState<'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings'>('overview');
   const [notificationToast, setNotificationToast] = useState<string | null>(null);
@@ -49,6 +54,63 @@ export default function App() {
       setNotificationToast(null);
     }, 4000);
   };
+
+  // Restore session & verify Paystack redirect references on mount
+  useEffect(() => {
+    let active = true;
+
+    const bootstrapSession = async () => {
+      const url = new URL(window.location.href);
+      const paystackRef = url.searchParams.get('reference') || url.searchParams.get('trxref');
+      let verifiedToast: string | null = null;
+
+      if (paystackRef) {
+        try {
+          const verification = await apiVerifyPayment(paystackRef);
+          const status = (verification.status || '').toLowerCase();
+          if (status === 'success' || status === 'paid') {
+            verifiedToast = 'Payment verified! Your MAPOLY WiFi subscription is active.';
+          } else {
+            verifiedToast = `Payment status: ${verification.status}.`;
+          }
+        } catch (err) {
+          verifiedToast =
+            err instanceof Error
+              ? err.message
+              : 'Could not verify Paystack transaction.';
+        } finally {
+          url.searchParams.delete('reference');
+          url.searchParams.delete('trxref');
+          const nextSearch = url.searchParams.toString();
+          const cleanedUrl = `${url.pathname}${nextSearch ? `?${nextSearch}` : ''}${url.hash}`;
+          window.history.replaceState({}, '', cleanedUrl);
+        }
+      }
+
+      try {
+        const me = await apiGetMe();
+        if (!active) return;
+        const mapped = mapMeToSession(me, getCapturedDeviceInfo());
+        setSession(mapped);
+        setDashboardTab(
+          mapped.daysLeft > 0 || mapped.userType === 'gated' ? 'overview' : 'buy-plan'
+        );
+        if (verifiedToast) {
+          showToast(verifiedToast);
+        }
+      } catch {
+        // Not signed in (401) — keep login card visible
+        if (active && verifiedToast) {
+          showToast(verifiedToast);
+        }
+      }
+    };
+
+    bootstrapSession();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Handlers
   const handleLoginSuccess = (
@@ -65,10 +127,16 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleLogout = () => {
-    setSession(defaultEmptySession);
-    setDashboardTab('overview');
-    showToast('You have disconnected from the MAPOLY WiFi network.');
+  const handleLogout = async () => {
+    try {
+      await apiLogout();
+    } catch {
+      // Ignore network/session errors on sign out
+    } finally {
+      setSession(defaultEmptySession);
+      setDashboardTab('overview');
+      showToast('You have disconnected from the MAPOLY WiFi network.');
+    }
   };
 
   return (

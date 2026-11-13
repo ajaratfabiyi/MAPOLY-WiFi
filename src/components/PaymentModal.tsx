@@ -2,22 +2,23 @@ import React, { useState } from 'react';
 import {
   X,
   CreditCard,
-  Building2,
-  PhoneCall,
-  Ticket,
   CheckCircle2,
-  Copy,
-  Check,
   ShieldCheck,
   Printer,
-  Sparkles,
   ArrowRight,
   AlertCircle,
   Lock,
-  Smartphone,
-  Info,
+  ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
 import { DataPlan, PaymentReceipt, UserSession } from '../types';
+import {
+  apiGetMe,
+  apiInitializePayment,
+  apiVerifyPayment,
+  mapMeToSession,
+} from '../lib/api';
+import { getCapturedDeviceInfo } from '../utils/deviceInfo';
 
 interface PaymentModalProps {
   plan: DataPlan | null;
@@ -26,6 +27,7 @@ interface PaymentModalProps {
   onClose: () => void;
   onPaymentSuccess: (receipt: PaymentReceipt, updatedSession: UserSession) => void;
   targetDeviceId?: string;
+  targetDeviceBackendId?: number;
   targetDeviceMac?: string;
   targetDeviceName?: string;
 }
@@ -37,215 +39,118 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   onClose,
   onPaymentSuccess,
   targetDeviceId,
+  targetDeviceBackendId,
   targetDeviceMac,
   targetDeviceName,
 }) => {
   if (!isOpen || !plan) return null;
 
-  const activeBindingMac = targetDeviceMac || currentSession.macAddress || 'A4:C3:F0:88:91:2E';
-  const activeBindingDeviceName = targetDeviceName || currentSession.deviceName || 'Primary Student Device';
+  const activeBindingMac = targetDeviceMac || currentSession.macAddress || '';
+  const activeBindingDeviceName =
+    targetDeviceName || currentSession.deviceName || 'Primary Device';
 
-  // Paystack channels: 'card' | 'transfer' | 'ussd' | 'voucher'
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'transfer' | 'ussd' | 'voucher'>('card');
-  const [matricNo, setMatricNo] = useState(currentSession.isLoggedIn ? currentSession.matricNo : '');
-  const [email, setEmail] = useState(currentSession.email || 'student@mapoly.edu.ng');
-  const [phone, setPhone] = useState(
-    currentSession.isLoggedIn && currentSession.phone ? currentSession.phone : '08123456789'
-  );
+  const resolvedDeviceId: number | null =
+    typeof targetDeviceBackendId === 'number'
+      ? targetDeviceBackendId
+      : targetDeviceId && /^\d+$/.test(targetDeviceId)
+        ? Number(targetDeviceId)
+        : currentSession.linkedDevices.find(
+            (d) =>
+              d.macAddress.toUpperCase() === activeBindingMac.toUpperCase() ||
+              d.isCurrentDevice
+          )?.backendId ?? null;
 
-  // Paystack Test Card State (Official Paystack test card)
-  const [cardNumber, setCardNumber] = useState('4084 0840 0840 0840');
-  const [cardExpiry, setCardExpiry] = useState('08/28');
-  const [cardCvv, setCardCvv] = useState('408');
-
-  // USSD Bank Selection
-  const [ussdBank, setUssdBank] = useState<'gtb' | 'zenith' | 'access' | 'uba'>('gtb');
-
-  // Voucher state
-  const [voucherCode, setVoucherCode] = useState('');
-
-  // Processing, 3D-Secure Test Step & Receipt State
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [show3DSecureModal, setShow3DSecureModal] = useState(false);
-  const [testOtp, setTestOtp] = useState('123456');
+  const [isInitializing, setIsInitializing] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [paymentInit, setPaymentInit] = useState<{
+    reference: string;
+    authorizationUrl: string;
+    accessCode: string;
+  } | null>(null);
   const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
-  const [copiedAccount, setCopiedAccount] = useState(false);
-  const [copiedToken, setCopiedToken] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Paystack Dedicated Virtual Account details
-  const paystackVirtualAccount = {
-    bankName: 'Titan Paystack / Wema Bank',
-    accountNumber: '9920148192',
-    accountName: 'MAPOLY ICT / Paystack Gateway',
-  };
-
-  const handleCopyAccount = () => {
-    navigator.clipboard.writeText(paystackVirtualAccount.accountNumber);
-    setCopiedAccount(true);
-    setTimeout(() => setCopiedAccount(false), 2000);
-  };
-
-  const handleCopyToken = (tok: string) => {
-    navigator.clipboard.writeText(tok);
-    setCopiedToken(true);
-    setTimeout(() => setCopiedToken(false), 2000);
-  };
-
-  // Pre-fill Paystack Test Card
-  const handleUsePaystackSuccessTestCard = () => {
-    setCardNumber('4084 0840 0840 0840');
-    setCardExpiry('08/28');
-    setCardCvv('408');
-    setErrorMessage(null);
-  };
-
-  // Finalize payment resolution
-  const completePaymentFlow = () => {
-    setIsProcessing(false);
-    setShow3DSecureModal(false);
-
-    const generatedToken = `MP-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(
-      1000 + Math.random() * 9000
-    )}`;
-
-    const paystackRef = `pstk_test_${Date.now().toString().slice(-8)}`;
-
-    const newReceipt: PaymentReceipt = {
-      reference: paystackRef,
-      planTitle: plan.title,
-      amount: plan.priceNaira,
-      duration: plan.duration || plan.validity,
-      validity: plan.validity,
-      studentMatric: (matricNo || currentSession.matricNo || 'STUDENT').toUpperCase().trim(),
-      tokenPin: generatedToken,
-      paymentMethod: paymentMethod,
-      date: new Date().toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    };
-
-    setReceipt(newReceipt);
-
-    // Calculate days left and formatted expiry from plan
-    const planDays =
-      plan.category === 'monthly'
-        ? 30
-        : plan.category === 'bi-weekly'
-        ? 14
-        : plan.category === 'weekly'
-        ? 7
-        : 2;
-
-    const futureDate = new Date(Date.now() + planDays * 24 * 60 * 60 * 1000);
-    const expiryFormatted =
-      futureDate.toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }) + ', 23:59 WAT';
-
-    // Check if target device already exists in linkedDevices
-    let updatedLinkedDevices = [...(currentSession.linkedDevices || [])];
-    const existingIndex = updatedLinkedDevices.findIndex(
-      (d) =>
-        (targetDeviceId && d.id === targetDeviceId) ||
-        (targetDeviceMac && d.macAddress.toUpperCase() === targetDeviceMac.toUpperCase()) ||
-        d.macAddress.toUpperCase() === activeBindingMac.toUpperCase()
-    );
-
-    if (existingIndex >= 0) {
-      updatedLinkedDevices[existingIndex] = {
-        ...updatedLinkedDevices[existingIndex],
-        boundPlan: plan.title,
-        boundDuration: plan.duration || plan.validity,
-        daysLeft: planDays,
-        expiryDateFormatted: expiryFormatted,
-        autoRenew: true,
-        status: 'active',
-        boundAt: 'Today',
-      };
-    } else {
-      updatedLinkedDevices.push({
-        id: `dev_${Date.now()}`,
-        name: activeBindingDeviceName,
-        macAddress: activeBindingMac,
-        ipAddress: '10.42.18.110',
-        isCurrentDevice: activeBindingMac === currentSession.macAddress,
-        boundPlan: plan.title,
-        boundDuration: plan.duration || plan.validity,
-        daysLeft: planDays,
-        expiryDateFormatted: expiryFormatted,
-        autoRenew: true,
-        boundAt: 'Today',
-        status: 'active',
-      });
-    }
-
-    const isCurrentDeviceTargeted =
-      !targetDeviceMac || targetDeviceMac === currentSession.macAddress;
-
-    // Create updated student session bound directly to MAC address
-    const updatedSession: UserSession = {
-      isLoggedIn: true,
-      userType: currentSession.userType || 'student',
-      matricNo: (matricNo || currentSession.matricNo || 'STUDENT').toUpperCase().trim(),
-      email: email.trim(),
-      department: currentSession.department || 'Computer Science',
-      level: currentSession.level || 'ND II',
-      phone: phone.trim(),
-      planName: isCurrentDeviceTargeted ? plan.title : currentSession.planName,
-      durationLabel: isCurrentDeviceTargeted ? (plan.duration || plan.validity) : currentSession.durationLabel,
-      isUnlimitedData: true,
-      dataRemainingGB: 0,
-      dataTotalGB: 0,
-      connectedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      expiresAt: isCurrentDeviceTargeted ? plan.validity : currentSession.expiresAt,
-      daysLeft: isCurrentDeviceTargeted ? planDays : currentSession.daysLeft,
-      hoursLeft: 0,
-      expiryDateFormatted: isCurrentDeviceTargeted ? expiryFormatted : currentSession.expiryDateFormatted,
-      autoRenew: isCurrentDeviceTargeted ? true : currentSession.autoRenew,
-      deviceName: currentSession.deviceName || 'Primary Student Device',
-      ipAddress: currentSession.ipAddress || '10.42.18.105',
-      macAddress: currentSession.macAddress || 'A4:C3:F0:88:91:2E',
-      macDetectionSource: currentSession.macDetectionSource,
-      activeDevices: updatedLinkedDevices.length,
-      maxDevices: plan.category === 'monthly' ? 3 : 2,
-      linkedDevices: updatedLinkedDevices,
-    };
-
-    onPaymentSuccess(newReceipt, updatedSession);
-  };
-
-  // Submit payment form
-  const handleProcessPayment = (e: React.FormEvent) => {
+  const handleInitializePayment = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setIsInitializing(true);
 
-    if (!matricNo.trim() && !currentSession.matricNo) {
-      setErrorMessage('Please enter your student Matriculation Number.');
-      return;
+    try {
+      const init = await apiInitializePayment({
+        plan_id: plan.id,
+        device_id: resolvedDeviceId,
+      });
+
+      setPaymentInit({
+        reference: init.reference,
+        authorizationUrl: init.authorization_url,
+        accessCode: init.access_code,
+      });
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Could not initialize Paystack payment. Please try again.'
+      );
+    } finally {
+      setIsInitializing(false);
     }
+  };
 
-    if (paymentMethod === 'card') {
-      // Open Paystack 3D-Secure Test Authorization Modal
-      setIsProcessing(true);
-      setTimeout(() => {
-        setIsProcessing(false);
-        setShow3DSecureModal(true);
-      }, 700);
-      return;
+  const handleVerifyPayment = async () => {
+    if (!paymentInit) return;
+    setErrorMessage(null);
+    setIsVerifying(true);
+
+    try {
+      const result = await apiVerifyPayment(paymentInit.reference);
+      const normalizedStatus = (result.status || '').toLowerCase();
+      if (normalizedStatus !== 'success' && normalizedStatus !== 'paid') {
+        setErrorMessage(
+          `Payment status is currently "${result.status}". Complete checkout in Paystack, then click Verify Payment again.`
+        );
+        return;
+      }
+
+      const me = await apiGetMe();
+      const updatedSession = mapMeToSession(me, getCapturedDeviceInfo());
+
+      const newReceipt: PaymentReceipt = {
+        reference: paymentInit.reference,
+        planTitle: plan.title,
+        amount: plan.priceNaira,
+        duration: plan.duration || plan.validity,
+        validity: plan.validity,
+        studentMatric: currentSession.matricNo || currentSession.email || 'USER',
+        tokenPin: paymentInit.reference,
+        paymentMethod: 'card',
+        date: new Date().toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      };
+
+      setReceipt(newReceipt);
+      onPaymentSuccess(newReceipt, updatedSession);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Could not verify payment status yet. Please wait a moment and try again.'
+      );
+    } finally {
+      setIsVerifying(false);
     }
+  };
 
-    // For Transfer, USSD, or Voucher
-    setIsProcessing(true);
-    setTimeout(() => {
-      completePaymentFlow();
-    }, 1200);
+  const resetAndClose = () => {
+    setPaymentInit(null);
+    setReceipt(null);
+    setErrorMessage(null);
+    onClose();
   };
 
   return (
@@ -254,117 +159,29 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         {/* Paystack Header */}
         <div className="bg-[#F4364A] text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between border-b border-brand-700">
           <div className="flex items-center gap-3">
-            {/* Paystack Logo & Demo mode badge */}
             <div className="flex items-center gap-1.5 font-sans">
               <span className="w-5 h-5 rounded-md bg-white flex items-center justify-center font-extrabold text-[#F4364A] text-xs">
                 P
               </span>
-              <span className="font-extrabold tracking-tight text-white text-base">paystack</span>
+              <span className="font-extrabold tracking-tight text-white text-base">
+                paystack
+              </span>
             </div>
-
             <span className="px-2 py-0.5 rounded-full bg-white text-[#F4364A] text-[10px] font-extrabold tracking-wider uppercase">
-              Demo Mode
+              Checkout
             </span>
           </div>
 
           <button
-            onClick={onClose}
+            type="button"
+            onClick={resetAndClose}
             className="text-white/80 hover:text-white transition-colors p-1 rounded-lg hover:bg-brand-700 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Demo Mode Notice Ribbon */}
-        <div className="bg-brand-50 px-6 py-2 border-b border-brand-200 flex items-center justify-between text-xs text-brand-950 font-medium">
-          <span className="flex items-center gap-1.5">
-            <Info className="w-3.5 h-3.5 text-[#F4364A] shrink-0" />
-            <span>Paystack Test Environment · No real funds charged</span>
-          </span>
-          <span className="text-[10px] font-mono text-brand-800 hidden sm:inline">
-            pk_test_mapoly_wifi
-          </span>
-        </div>
-
-        {/* 3D-SECURE / OTP SIMULATION MODAL (Paystack Signature Flow) */}
-        {show3DSecureModal && (
-          <div className="absolute inset-0 z-50 bg-white p-6 sm:p-8 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between pb-4 border-b border-brand-200 mb-6">
-                <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-md bg-[#F4364A] text-white flex items-center justify-center font-bold text-xs">
-                    P
-                  </span>
-                  <span className="font-bold text-brand-950 text-sm">Paystack 3D Secure</span>
-                  <span className="px-2 py-0.5 rounded bg-brand-100 text-brand-950 border border-brand-300 text-[10px] font-bold uppercase">
-                    Test OTP
-                  </span>
-                </div>
-                <button
-                  onClick={() => setShow3DSecureModal(false)}
-                  className="text-[#F4364A] hover:text-brand-950 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="space-y-4">
-                <div className="p-4 bg-brand-50 border border-brand-200 rounded-xl text-center">
-                  <span className="text-xs text-brand-800 block mb-1">Authorizing Payment of</span>
-                  <span className="text-2xl font-extrabold font-display text-brand-950">
-                    ₦{plan.priceNaira.toLocaleString()}
-                  </span>
-                  <span className="text-xs text-brand-800 block mt-1">
-                    To Moshood Abiola Polytechnic WiFi
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-brand-950">
-                    Enter Sample One-Time Password (OTP)
-                  </label>
-                  <input
-                    type="text"
-                    value={testOtp}
-                    onChange={(e) => setTestOtp(e.target.value)}
-                    placeholder="123456"
-                    className="w-full px-3.5 py-2.5 bg-white border border-brand-300 rounded-xl text-center text-lg font-mono tracking-widest text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
-                  />
-                  <p className="text-[11px] text-brand-800 text-center">
-                    In Paystack Demo Mode, any 6-digit number or the default test code works.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-6">
-              <button
-                type="button"
-                onClick={completePaymentFlow}
-                className="w-full py-3 px-4 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white font-bold text-sm rounded-xl shadow-md shadow-brand-900/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <ShieldCheck className="w-4 h-4" />
-                <span>Authorize Test Payment (Success)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShow3DSecureModal(false);
-                  setErrorMessage('Test card payment cancelled by user in Paystack 3DS.');
-                }}
-                className="w-full py-2.5 text-xs text-brand-800 hover:text-brand-950 font-semibold cursor-pointer"
-              >
-                Cancel Transaction
-              </button>
-            </div>
-          </div>
-        )}
-
         {receipt ? (
-          /* ========================================================================= */
-          /* SUCCESS / OFFICIAL PAYSTACK VERIFIED RECEIPT VIEW */
-          /* ========================================================================= */
           <div className="p-6 sm:p-8 space-y-6 text-brand-950">
             <div className="text-center">
               <div className="w-14 h-14 rounded-full bg-brand-100 text-[#F4364A] mx-auto flex items-center justify-center mb-3 border border-brand-300">
@@ -374,11 +191,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 Payment Verified by Paystack
               </h3>
               <p className="text-xs text-brand-800 mt-1">
-                Your device MAC address is now activated on the MAPOLY WiFi core gateway.
+                Your device MAC address is now activated on the MAPOLY WiFi gateway.
               </p>
             </div>
 
-            {/* Paystack Receipt Summary Card */}
             <div className="bg-brand-50/50 border border-brand-200 rounded-xl p-5 space-y-3 text-xs">
               <div className="flex items-center justify-between pb-2 border-b border-brand-200">
                 <span className="text-brand-800">Paystack Reference:</span>
@@ -386,11 +202,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               </div>
               <div className="flex items-center justify-between pb-2 border-b border-brand-200">
                 <span className="text-brand-800">Subscribed Plan:</span>
-                <span className="font-semibold text-brand-950">{receipt.planTitle} ({receipt.duration} Unlimited)</span>
+                <span className="font-semibold text-brand-950">
+                  {receipt.planTitle} ({receipt.duration} Unlimited)
+                </span>
               </div>
               <div className="flex items-center justify-between pb-2 border-b border-brand-200">
-                <span className="text-brand-800">Student Matric No:</span>
-                <span className="font-mono font-bold text-brand-950">{receipt.studentMatric}</span>
+                <span className="text-brand-800">Account Email:</span>
+                <span className="font-semibold text-brand-950">{currentSession.email}</span>
               </div>
               <div className="flex items-center justify-between pb-2 border-b border-brand-200">
                 <span className="text-brand-800">Bound Device:</span>
@@ -400,42 +218,17 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 <span className="text-brand-800">Bound Hardware MAC:</span>
                 <span className="font-mono font-bold text-brand-900">{activeBindingMac}</span>
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-brand-200">
-                <span className="text-brand-800">Amount Paid:</span>
-                <span className="font-bold text-[#F4364A] text-sm">₦{receipt.amount.toLocaleString()}</span>
-              </div>
               <div className="flex items-center justify-between">
-                <span className="text-brand-800">Payment Channel:</span>
-                <span className="capitalize font-medium text-brand-950">
-                  Paystack {receipt.paymentMethod}
+                <span className="text-brand-800">Amount Paid:</span>
+                <span className="font-bold text-[#F4364A] text-sm">
+                  ₦{receipt.amount.toLocaleString()}
                 </span>
               </div>
-            </div>
-
-            {/* Wi-Fi Token PIN */}
-            <div className="p-4 bg-brand-50 border border-brand-300 rounded-xl text-center">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-brand-900 block mb-1">
-                Your Unique Wi-Fi Access Token
-              </span>
-              <div className="flex items-center justify-center gap-2">
-                <span className="font-mono font-extrabold text-xl text-brand-950 tracking-wider">
-                  {receipt.tokenPin}
-                </span>
-                <button
-                  onClick={() => handleCopyToken(receipt.tokenPin)}
-                  className="p-1.5 hover:bg-brand-200 rounded text-brand-900 transition-colors cursor-pointer"
-                  title="Copy Token"
-                >
-                  {copiedToken ? <Check className="w-4 h-4 text-[#F4364A]" /> : <Copy className="w-4 h-4" />}
-                </button>
-              </div>
-              <p className="text-[11px] text-brand-800 mt-1">
-                Token is bound directly to your physical device MAC address.
-              </p>
             </div>
 
             <div className="flex items-center gap-3">
               <button
+                type="button"
                 onClick={() => window.print()}
                 className="flex-1 py-2.5 px-4 bg-white hover:bg-brand-50 text-brand-950 border border-brand-300 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
@@ -443,7 +236,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 <span>Print Receipt</span>
               </button>
               <button
-                onClick={onClose}
+                type="button"
+                onClick={resetAndClose}
                 className="flex-1 py-2.5 px-4 bg-[#F4364A] hover:bg-brand-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
               >
                 <span>Return to Dashboard</span>
@@ -451,14 +245,73 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               </button>
             </div>
           </div>
-        ) : (
-          /* ========================================================================= */
-          /* PAYSTACK PAYMENT FORM VIEW */
-          /* ========================================================================= */
-          <form onSubmit={handleProcessPayment} className="p-6 sm:p-8 space-y-5 text-brand-950">
+        ) : paymentInit ? (
+          <div className="p-6 sm:p-8 space-y-5 text-brand-950">
             {errorMessage && (
-              <div className="p-3 bg-white border-2 border-[#F4364A] rounded-xl flex items-center gap-2 text-brand-950 text-xs font-semibold shadow-xs">
-                <AlertCircle className="w-4 h-4 text-[#F4364A] shrink-0" />
+              <div className="p-3 bg-white border-2 border-[#F4364A] rounded-xl flex items-start gap-2 text-brand-950 text-xs font-semibold shadow-xs">
+                <AlertCircle className="w-4 h-4 text-[#F4364A] shrink-0 mt-0.5" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
+            <div className="p-4 bg-brand-50 border border-brand-300 rounded-xl space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-brand-800 font-semibold">Plan:</span>
+                <span className="font-bold text-brand-950">{plan.title}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-brand-800 font-semibold">Amount:</span>
+                <span className="font-extrabold text-[#F4364A] text-sm">
+                  ₦{plan.priceNaira.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-brand-800 font-semibold">Transaction Reference:</span>
+                <span className="font-mono font-bold text-brand-950">{paymentInit.reference}</span>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <a
+                href={paymentInit.authorizationUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3 px-4 bg-[#F4364A] hover:bg-brand-700 text-white font-bold text-sm rounded-xl shadow-md shadow-brand-900/20 transition-all flex items-center justify-center gap-2"
+              >
+                <CreditCard className="w-4 h-4" />
+                <span>Complete Payment on Paystack</span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
+
+              <button
+                type="button"
+                disabled={isVerifying}
+                onClick={handleVerifyPayment}
+                className="w-full py-3 px-4 bg-white hover:bg-brand-50 text-brand-950 border-2 border-[#F4364A] font-bold text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isVerifying ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-[#F4364A] border-t-transparent"></div>
+                    <span>Verifying Payment with Server...</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="w-4 h-4 text-[#F4364A]" />
+                    <span>I Have Paid — Verify Payment Status</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <p className="text-[11px] text-brand-800 text-center">
+              After paying on Paystack, return here and click Verify Payment Status to activate your device immediately.
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={handleInitializePayment} className="p-6 sm:p-8 space-y-5 text-brand-950">
+            {errorMessage && (
+              <div className="p-3 bg-white border-2 border-[#F4364A] rounded-xl flex items-start gap-2 text-brand-950 text-xs font-semibold shadow-xs">
+                <AlertCircle className="w-4 h-4 text-[#F4364A] shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
               </div>
             )}
@@ -481,232 +334,45 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               </div>
             </div>
 
-            {/* Bound Hardware MAC Notice */}
-            <div className="p-3 bg-brand-50/40 border border-brand-200 rounded-xl flex items-center justify-between text-xs">
-              <div>
-                <span className="text-brand-800 block">Subscription Bound to Device:</span>
+            {/* Bound Account & Device Details */}
+            <div className="p-4 bg-brand-50/40 border border-brand-200 rounded-xl space-y-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-brand-800">Account Email:</span>
+                <span className="font-semibold text-brand-950">{currentSession.email}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-brand-800">Target Device:</span>
                 <span className="font-semibold text-brand-950">{activeBindingDeviceName}</span>
               </div>
-              <span className="font-mono font-bold text-brand-900">
-                {activeBindingMac}
+              <div className="flex items-center justify-between">
+                <span className="text-brand-800">Device Hardware MAC:</span>
+                <span className="font-mono font-bold text-brand-900">
+                  {activeBindingMac || 'Account Default'}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-3 bg-brand-50 border border-brand-200 rounded-xl flex items-start gap-2.5 text-xs text-brand-800">
+              <ShieldCheck className="w-4 h-4 text-[#F4364A] shrink-0 mt-0.5" />
+              <span>
+                Paystack handles card, bank transfer, and USSD channels securely. Your internet access activates automatically once Paystack confirms payment.
               </span>
             </div>
 
-            {/* Student Info Inputs */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-brand-950 mb-1">
-                  Matric No / ID
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={matricNo}
-                  onChange={(e) => setMatricNo(e.target.value)}
-                  placeholder="e.g. 2024/ND/CMP/0142"
-                  className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs font-mono uppercase text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-brand-950 mb-1">
-                  Student Email
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="student@mapoly.edu.ng"
-                  className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs text-brand-950 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
-                />
-              </div>
-            </div>
-
-            {/* Paystack Channel Selector */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-brand-950">
-                  Paystack Payment Channel
-                </label>
-                <span className="text-[10px] text-[#F4364A] font-semibold">Select preferred method</span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('card')}
-                  className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
-                    paymentMethod === 'card'
-                      ? 'border-[#F4364A] bg-brand-100/70 text-brand-950 ring-2 ring-[#F4364A] font-bold'
-                      : 'border-brand-200 bg-white text-brand-800 hover:border-brand-300'
-                  }`}
-                >
-                  <CreditCard className="w-4 h-4 mx-auto mb-1 text-[#F4364A]" />
-                  <span className="text-xs block">Pay with Card</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('transfer')}
-                  className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
-                    paymentMethod === 'transfer'
-                      ? 'border-[#F4364A] bg-brand-100/70 text-brand-950 ring-2 ring-[#F4364A] font-bold'
-                      : 'border-brand-200 bg-white text-brand-800 hover:border-brand-300'
-                  }`}
-                >
-                  <Building2 className="w-4 h-4 mx-auto mb-1 text-[#F4364A]" />
-                  <span className="text-xs block">Pay with Transfer</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('ussd')}
-                  className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
-                    paymentMethod === 'ussd'
-                      ? 'border-[#F4364A] bg-brand-100/70 text-brand-950 ring-2 ring-[#F4364A] font-bold'
-                      : 'border-brand-200 bg-white text-brand-800 hover:border-brand-300'
-                  }`}
-                >
-                  <PhoneCall className="w-4 h-4 mx-auto mb-1 text-[#F4364A]" />
-                  <span className="text-xs block">Pay with USSD</span>
-                </button>
-              </div>
-            </div>
-
-            {/* CHANNEL 1: PAYSTACK TEST CARD */}
-            {paymentMethod === 'card' && (
-              <div className="space-y-3 bg-brand-50/40 p-4 rounded-xl border border-brand-200">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-brand-950">Paystack Demo Card</span>
-                  <button
-                    type="button"
-                    onClick={handleUsePaystackSuccessTestCard}
-                    className="text-[11px] text-[#F4364A] hover:text-brand-900 hover:underline font-bold cursor-pointer"
-                  >
-                    Reset Test Card
-                  </button>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] text-brand-800 mb-1">Card Number</label>
-                  <input
-                    type="text"
-                    value={cardNumber}
-                    onChange={(e) => setCardNumber(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs font-mono text-brand-950 focus:outline-none focus:ring-1 focus:ring-[#F4364A]"
-                    placeholder="4084 0840 0840 0840"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[11px] text-brand-800 mb-1">Expiry Date</label>
-                    <input
-                      type="text"
-                      value={cardExpiry}
-                      onChange={(e) => setCardExpiry(e.target.value)}
-                      className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs font-mono text-brand-950 focus:outline-none focus:ring-1 focus:ring-[#F4364A]"
-                      placeholder="MM/YY"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-brand-800 mb-1">CVV</label>
-                    <input
-                      type="password"
-                      value={cardCvv}
-                      onChange={(e) => setCardCvv(e.target.value)}
-                      className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs font-mono text-brand-950 focus:outline-none focus:ring-1 focus:ring-[#F4364A]"
-                      placeholder="408"
-                    />
-                  </div>
-                </div>
-
-                <p className="text-[10px] text-brand-800">
-                  Using Paystack official demo card. Clicking pay will simulate Paystack 3DS authorization.
-                </p>
-              </div>
-            )}
-
-            {/* CHANNEL 2: PAYSTACK VIRTUAL BANK TRANSFER */}
-            {paymentMethod === 'transfer' && (
-              <div className="bg-brand-50/40 p-4 rounded-xl border border-brand-200 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between text-brand-800">
-                  <span>Bank:</span>
-                  <span className="font-bold text-brand-950">{paystackVirtualAccount.bankName}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-brand-800">Dedicated Account No:</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono font-extrabold text-sm text-brand-900">
-                      {paystackVirtualAccount.accountNumber}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCopyAccount}
-                      className="p-1 hover:bg-brand-200 rounded text-brand-800 cursor-pointer"
-                    >
-                      {copiedAccount ? <Check className="w-3.5 h-3.5 text-[#F4364A]" /> : <Copy className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between text-brand-800">
-                  <span>Beneficiary:</span>
-                  <span className="font-semibold text-brand-950 truncate">
-                    {paystackVirtualAccount.accountName}
-                  </span>
-                </div>
-                <div className="p-2.5 bg-brand-100/70 border border-brand-300 rounded-lg text-[11px] text-brand-950">
-                  In Demo Mode: Click the button below to simulate instantaneous bank transfer confirmation from Paystack.
-                </div>
-              </div>
-            )}
-
-            {/* CHANNEL 3: PAYSTACK USSD */}
-            {paymentMethod === 'ussd' && (
-              <div className="bg-brand-50/40 p-4 rounded-xl border border-brand-200 space-y-3 text-xs">
-                <div>
-                  <label className="block text-[11px] text-brand-800 mb-1">Choose Bank</label>
-                  <select
-                    value={ussdBank}
-                    onChange={(e) => setUssdBank(e.target.value as any)}
-                    className="w-full px-3 py-2 bg-white border border-brand-300 rounded-lg text-xs text-brand-950 focus:outline-none focus:ring-1 focus:ring-[#F4364A]"
-                  >
-                    <option value="gtb">Guaranty Trust Bank (*737*...#)</option>
-                    <option value="zenith">Zenith Bank (*966*...#)</option>
-                    <option value="access">Access Bank (*901*...#)</option>
-                    <option value="uba">United Bank for Africa (*919*...#)</option>
-                  </select>
-                </div>
-
-                <div className="p-3 bg-white border border-brand-200 rounded-lg text-center">
-                  <span className="text-[11px] text-brand-800 block mb-1">Paystack USSD Code</span>
-                  <span className="font-mono font-bold text-sm text-brand-900">
-                    {ussdBank === 'gtb' && `*737*33*4*${plan.priceNaira}#`}
-                    {ussdBank === 'zenith' && `*966*00*55*${plan.priceNaira}#`}
-                    {ussdBank === 'access' && `*901*000*22*${plan.priceNaira}#`}
-                    {ussdBank === 'uba' && `*919*00*41*${plan.priceNaira}#`}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Paystack Action Button */}
             <button
               type="submit"
-              disabled={isProcessing}
+              disabled={isInitializing}
               className="w-full py-3 px-4 bg-[#F4364A] hover:bg-brand-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-900/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              {isProcessing ? (
+              {isInitializing ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-                  <span>Connecting to Paystack Gateway...</span>
+                  <span>Initializing Paystack Checkout...</span>
                 </>
               ) : (
                 <>
                   <Lock className="w-4 h-4" />
-                  <span>
-                    Pay ₦{plan.priceNaira.toLocaleString()} with Paystack (Demo)
-                  </span>
+                  <span>Proceed to Pay ₦{plan.priceNaira.toLocaleString()} with Paystack</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
