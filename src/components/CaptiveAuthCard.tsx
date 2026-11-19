@@ -56,6 +56,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
   // Sign up form state
   const [regUserType, setRegUserType] = useState<'student' | 'lecturer' | 'guest' | 'gated'>('student');
+  const [regMatricNo, setRegMatricNo] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
@@ -110,7 +111,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
       `&password=${encodeURIComponent(token)}${dst}`;
   };
 
-  // Real login against https://mapoly-wifi-backend.onrender.com/api/login
+  // Real login against https://eduwifi.name.ng:8443/api/login
   const handleApiLogin = async (email: string, password: string) => {
     try {
       const data = await apiLogin({
@@ -179,11 +180,12 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
     handleApiLogin(identifier, loginPassword);
   };
 
-  // Real registration against https://mapoly-wifi-backend.onrender.com/api/auth/register
+  // Real registration against https://eduwifi.name.ng:8443/api/auth/register
   const handleApiRegister = async (
     userType: 'student' | 'lecturer' | 'guest' | 'gated',
     email: string,
-    password: string
+    password: string,
+    matricNo?: string
   ) => {
     try {
       await apiRegister({
@@ -193,6 +195,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         mac: deviceInfo.macAddress,
         ip: deviceInfo.ipAddress || null,
         deviceName: deviceInfo.deviceName || null,
+        matric_no: userType === 'student' && matricNo ? matricNo : null,
       });
 
       setAuthStatusMessage('Account registered! Signing you in...');
@@ -241,6 +244,11 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
     e.preventDefault();
     setErrorMessage(null);
 
+    if (regUserType === 'student' && !regMatricNo.trim()) {
+      setErrorMessage('Please enter your Student Matriculation Number.');
+      return;
+    }
+
     if (!regEmail.trim() || !regEmail.includes('@')) {
       setErrorMessage('Please enter a valid email address.');
       return;
@@ -268,7 +276,12 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         ? 'Registering your gated device...'
         : `Registering ${regUserType.toUpperCase()} account...`
     );
-    handleApiRegister(regUserType, regEmail.trim(), regPassword);
+    handleApiRegister(
+      regUserType,
+      regEmail.trim(),
+      regPassword,
+      regUserType === 'student' ? regMatricNo.trim().toUpperCase() : undefined
+    );
   };
 
   // Voucher Submission
@@ -514,7 +527,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                 <option value="gated">Gated (Campus Pass / Gated Personnel)</option>
               </select>
               <p className="text-[11px] text-brand-800">
-                {regUserType === 'student' && 'Requires Student Email and Password.'}
+                {regUserType === 'student' && 'Requires Matriculation Number, Student Email, and Password.'}
                 {regUserType === 'lecturer' && 'Requires Institutional Email and Password.'}
                 {regUserType === 'guest' && 'Quick guest registration: Email and Password only.'}
                 {regUserType === 'gated' && 'Requires Contact Email and Password.'}
@@ -523,24 +536,46 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
             {/* CONDITIONAL FIELDS BASED ON USER TYPE */}
 
-            {/* A. If its STUDENT: collect student email, password & confirm */}
+            {/* A. If its STUDENT: collect matric no, student email, password & confirm */}
             {regUserType === 'student' && (
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-brand-950 mb-1.5">
-                  Student Email
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-700">
-                    <Mail className="w-4 h-4" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-brand-950 mb-1.5">
+                    Matriculation Number
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-700">
+                      <User className="w-4 h-4" />
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      maxLength={50}
+                      value={regMatricNo}
+                      onChange={(e) => setRegMatricNo(e.target.value)}
+                      placeholder="e.g. 20/69/0142"
+                      className="w-full pl-10 pr-4 py-2.5 bg-white border border-brand-300 rounded-xl text-sm font-mono uppercase text-brand-950 placeholder:normal-case placeholder:font-sans placeholder:text-brand-800/40 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
+                    />
                   </div>
-                  <input
-                    type="email"
-                    required
-                    value={regEmail}
-                    onChange={(e) => setRegEmail(e.target.value)}
-                    placeholder="student@mapoly.edu.ng"
-                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-brand-300 rounded-xl text-sm text-brand-950 placeholder:text-brand-800/40 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
-                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-brand-950 mb-1.5">
+                    Student Email
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-700">
+                      <Mail className="w-4 h-4" />
+                    </div>
+                    <input
+                      type="email"
+                      required
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                      placeholder="student@mapoly.edu.ng"
+                      className="w-full pl-10 pr-4 py-2.5 bg-white border border-brand-300 rounded-xl text-sm text-brand-950 placeholder:text-brand-800/40 focus:outline-none focus:ring-2 focus:ring-[#F4364A]"
+                    />
+                  </div>
                 </div>
               </div>
             )}

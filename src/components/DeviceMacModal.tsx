@@ -28,14 +28,14 @@ export const DeviceMacModal: React.FC<DeviceMacModalProps> = ({
   currentMac,
   onUpdateMac,
 }) => {
-  if (!isOpen) return null;
-
-  const capturedInfo = getCapturedDeviceInfo();
   const [copied, setCopied] = useState(false);
   const [customMacInput, setCustomMacInput] = useState(currentMac);
   const [isEditing, setIsEditing] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
+  if (!isOpen) return null;
+
+  const capturedInfo = getCapturedDeviceInfo();
   const handleCopy = () => {
     navigator.clipboard.writeText(currentMac);
     setCopied(true);

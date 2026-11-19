@@ -11,7 +11,7 @@ const PORT = Number(process.env.PORT || 3000);
 const BACKEND_URL = (
   process.env.BACKEND_URL ||
   process.env.VITE_API_URL ||
-  'https://mapoly-wifi-backend.onrender.com'
+  'https://eduwifi.name.ng:8443'
 ).replace(/\/$/, '');
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -45,7 +45,7 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
 
-  // Proxy all /api/* requests to https://mapoly-wifi-backend.onrender.com/api/*
+  // Proxy all /api/* requests to https://eduwifi.name.ng:8443/api/*
   app.use('/api', express.raw({ type: '*/*', limit: '2mb' }), async (req, res) => {
     try {
       const targetUrl = `${BACKEND_URL}${req.originalUrl}`;

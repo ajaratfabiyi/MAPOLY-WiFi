@@ -19,6 +19,11 @@ import {
   mapMeToSession,
 } from '../lib/api';
 import { getCapturedDeviceInfo } from '../utils/deviceInfo';
+import {
+  getPaystackPublicKey,
+  isPaystackTestKey,
+  openPaystackInlineCheckout,
+} from '../lib/paystack';
 
 interface PaymentModalProps {
   plan: DataPlan | null;
@@ -43,7 +48,20 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   targetDeviceMac,
   targetDeviceName,
 }) => {
+  const [isInitializing, setIsInitializing] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [paymentInit, setPaymentInit] = useState<{
+    reference: string;
+    authorizationUrl: string;
+    accessCode: string;
+  } | null>(null);
+  const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
   if (!isOpen || !plan) return null;
+
+  const paystackPublicKey = getPaystackPublicKey();
+  const isTestMode = isPaystackTestKey(paystackPublicKey);
 
   const activeBindingMac = targetDeviceMac || currentSession.macAddress || '';
   const activeBindingDeviceName =
@@ -60,50 +78,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               d.isCurrentDevice
           )?.backendId ?? null;
 
-  const [isInitializing, setIsInitializing] = useState(false);
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [paymentInit, setPaymentInit] = useState<{
-    reference: string;
-    authorizationUrl: string;
-    accessCode: string;
-  } | null>(null);
-  const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const handleInitializePayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-    setIsInitializing(true);
-
-    try {
-      const init = await apiInitializePayment({
-        plan_id: plan.id,
-        device_id: resolvedDeviceId,
-      });
-
-      setPaymentInit({
-        reference: init.reference,
-        authorizationUrl: init.authorization_url,
-        accessCode: init.access_code,
-      });
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : 'Could not initialize Paystack payment. Please try again.'
-      );
-    } finally {
-      setIsInitializing(false);
-    }
-  };
-
-  const handleVerifyPayment = async () => {
-    if (!paymentInit) return;
+  const verifyReference = async (reference: string) => {
     setErrorMessage(null);
     setIsVerifying(true);
 
     try {
-      const result = await apiVerifyPayment(paymentInit.reference);
+      const result = await apiVerifyPayment(reference);
       const normalizedStatus = (result.status || '').toLowerCase();
       if (normalizedStatus !== 'success' && normalizedStatus !== 'paid') {
         setErrorMessage(
@@ -112,17 +92,18 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         return;
       }
 
+      const captured = getCapturedDeviceInfo();
       const me = await apiGetMe();
-      const updatedSession = mapMeToSession(me, getCapturedDeviceInfo());
+      const updatedSession = mapMeToSession(me, captured);
 
       const newReceipt: PaymentReceipt = {
-        reference: paymentInit.reference,
+        reference,
         planTitle: plan.title,
         amount: plan.priceNaira,
         duration: plan.duration || plan.validity,
         validity: plan.validity,
         studentMatric: currentSession.matricNo || currentSession.email || 'USER',
-        tokenPin: paymentInit.reference,
+        tokenPin: reference,
         paymentMethod: 'card',
         date: new Date().toLocaleDateString('en-GB', {
           day: 'numeric',
@@ -144,6 +125,76 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     } finally {
       setIsVerifying(false);
     }
+  };
+
+  const launchInlinePopup = (initData: {
+    reference: string;
+    authorizationUrl: string;
+    accessCode: string;
+  }) => {
+    setErrorMessage(null);
+    try {
+      const opened = openPaystackInlineCheckout({
+        accessCode: initData.accessCode,
+        reference: initData.reference,
+        email: currentSession.email || '',
+        amountNaira: plan.priceNaira,
+        onSuccess: (confirmedRef) => {
+          verifyReference(confirmedRef || initData.reference);
+        },
+        onCancel: () => {
+          setErrorMessage(
+            'Paystack checkout popup was closed. You can reopen it below or verify if payment already completed.'
+          );
+        },
+        onError: (msg) => {
+          setErrorMessage(msg);
+        },
+      });
+      if (!opened && initData.authorizationUrl) {
+        window.location.href = initData.authorizationUrl;
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Could not open Paystack inline popup. Use the hosted checkout link below.'
+      );
+    }
+  };
+
+  const handleInitializePayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setIsInitializing(true);
+
+    try {
+      const init = await apiInitializePayment({
+        plan_id: plan.id,
+        device_id: resolvedDeviceId,
+      });
+
+      const initData = {
+        reference: init.reference,
+        authorizationUrl: init.authorization_url,
+        accessCode: init.access_code,
+      };
+      setPaymentInit(initData);
+      launchInlinePopup(initData);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Could not initialize Paystack payment. Please try again.'
+      );
+    } finally {
+      setIsInitializing(false);
+    }
+  };
+
+  const handleVerifyPayment = async () => {
+    if (!paymentInit) return;
+    await verifyReference(paymentInit.reference);
   };
 
   const resetAndClose = () => {
@@ -168,7 +219,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               </span>
             </div>
             <span className="px-2 py-0.5 rounded-full bg-white text-[#F4364A] text-[10px] font-extrabold tracking-wider uppercase">
-              Checkout
+              {isTestMode ? 'Test Checkout' : 'Checkout'}
             </span>
           </div>
 
@@ -272,15 +323,23 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </div>
 
             <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => launchInlinePopup(paymentInit)}
+                className="w-full py-3 px-4 bg-[#F4364A] hover:bg-brand-700 text-white font-bold text-sm rounded-xl shadow-md shadow-brand-900/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <CreditCard className="w-4 h-4" />
+                <span>Open Paystack Checkout Popup</span>
+              </button>
+
               <a
                 href={paymentInit.authorizationUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-3 px-4 bg-[#F4364A] hover:bg-brand-700 text-white font-bold text-sm rounded-xl shadow-md shadow-brand-900/20 transition-all flex items-center justify-center gap-2"
+                className="w-full py-2.5 px-4 bg-brand-50 hover:bg-brand-100 text-brand-950 border border-brand-300 font-semibold text-xs rounded-xl transition-all flex items-center justify-center gap-2"
               >
-                <CreditCard className="w-4 h-4" />
-                <span>Complete Payment on Paystack</span>
-                <ExternalLink className="w-4 h-4" />
+                <span>Or Pay on Paystack Hosted Page</span>
+                <ExternalLink className="w-3.5 h-3.5" />
               </a>
 
               <button
@@ -304,7 +363,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </div>
 
             <p className="text-[11px] text-brand-800 text-center">
-              After paying on Paystack, return here and click Verify Payment Status to activate your device immediately.
+              Complete your payment in the Paystack popup or hosted page. Your internet pass activates automatically once confirmed.
             </p>
           </div>
         ) : (
