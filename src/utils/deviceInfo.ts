@@ -83,8 +83,8 @@ export function getCapturedDeviceInfo(): CapturedDeviceInfo {
   const params = new URLSearchParams(window.location.search);
   const rawMac = (params.get('mac') || '').trim().toUpperCase();
   const rawIp = (params.get('ip') || '').trim();
-  const linkLogin = (params.get('link-login') || '').trim();
-  const linkOrig = (params.get('link-orig') || '').trim();
+  const linkLogin = (params.get('link_login') || params.get('link-login') || '').trim();
+  const linkOrig = (params.get('link_orig') || params.get('link-orig') || '').trim();
 
   if (MAC_PATTERN.test(rawMac)) {
     return {
