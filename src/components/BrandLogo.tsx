@@ -19,9 +19,9 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       aria-label={title}
     >
       <rect width="100" height="100" fill="#FFFFFF" />
-      <polygon points="48,20 80,20 80,48 20,48" fill="#F4364A" />
-      <polygon points="48,52 48,80 20,80" fill="#F4364A" />
-      <polygon points="80,52 80,80 52,80" fill="#F4364A" />
+      <polygon points="48,20 80,20 80,48 20,48" fill="#3D1152" />
+      <polygon points="48,52 48,80 20,80" fill="#3D1152" />
+      <polygon points="80,52 80,80 52,80" fill="#F0A030" />
     </svg>
   );
 };

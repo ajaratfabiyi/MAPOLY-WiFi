@@ -58,81 +58,81 @@ export const DeviceMacModal: React.FC<DeviceMacModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-brand-950/70 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto border border-brand-300 my-auto transition-all relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#1B2A4A]/65 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto border border-[#D4D4D4] my-auto transition-all relative">
         {/* Header */}
-        <div className="bg-[#F4364A] text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between border-b border-brand-700">
+        <div className="bg-[#3D1152] text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between border-b border-[#2C0B3C]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center">
-              <Cpu className="w-4 h-4 text-white" />
+            <div className="w-8 h-8 rounded-lg bg-[#1B2A4A] border border-[#F0A030]/60 flex items-center justify-center">
+              <Cpu className="w-4 h-4 text-[#F0A030]" />
             </div>
             <div>
               <h3 className="font-bold text-white text-base">Device MAC Address Capture</h3>
-              <p className="text-[11px] text-white/90">Hardware Layer-2 Identity Verification</p>
+              <p className="text-[11px] text-white/85">Hardware Layer-2 Identity Verification</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/15 transition-colors cursor-pointer"
+            className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-[#1B2A4A] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 space-y-5 text-brand-950">
+        <div className="p-6 space-y-5 text-[#222222]">
           {/* Active MAC Display Card */}
-          <div className="p-4 bg-[#F4364A] text-white rounded-xl space-y-3 border border-brand-700">
+          <div className="p-4 bg-[#3D1152] text-white rounded-xl space-y-3 border border-[#2C0B3C]">
             <div className="flex items-center justify-between text-xs text-white/90">
               <span className="flex items-center gap-1.5 uppercase font-semibold text-[10px] tracking-wider text-white">
-                <Radio className="w-3.5 h-3.5" />
+                <Radio className="w-3.5 h-3.5 text-[#F0A030]" />
                 Hardware MAC Address on this Device
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-white text-[#F4364A] text-[10px] font-mono font-bold">
+              <span className="px-2 py-0.5 rounded-full bg-[#F0A030] text-[#222222] text-[10px] font-mono font-bold">
                 Active & Bound
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-3 bg-brand-700/80 p-3 rounded-lg border border-white/25">
+            <div className="flex items-center justify-between gap-3 bg-[#1B2A4A] p-3 rounded-lg border border-white/20">
               <span className="font-mono font-extrabold text-lg sm:text-xl text-white tracking-wider">
                 {currentMac}
               </span>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="p-2 hover:bg-brand-800 rounded-lg text-white/90 hover:text-white transition-colors cursor-pointer"
+                className="p-2 hover:bg-[#3D1152] rounded-lg text-white/90 hover:text-white transition-colors cursor-pointer"
                 title="Copy MAC Address"
               >
-                {copied ? <Check className="w-4 h-4 text-white" /> : <Copy className="w-4 h-4" />}
+                {copied ? <Check className="w-4 h-4 text-[#F0A030]" /> : <Copy className="w-4 h-4" />}
               </button>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-xs pt-1 text-white/90">
               <div>
-                <span className="text-white/80 text-[10px] block">Detected Device:</span>
+                <span className="text-white/75 text-[10px] block">Detected Device:</span>
                 <span className="font-semibold text-white">{capturedInfo.deviceName}</span>
               </div>
               <div>
-                <span className="text-white/80 text-[10px] block">Client IP:</span>
+                <span className="text-white/75 text-[10px] block">Client IP:</span>
                 <span className="font-mono font-semibold text-white">{capturedInfo.ipAddress}</span>
               </div>
             </div>
           </div>
 
           {/* Educational / Explanatory Section */}
-          <div className="space-y-3 text-xs text-brand-900 leading-relaxed bg-brand-50/70 p-4 rounded-xl border border-brand-200">
-            <h4 className="font-bold text-brand-950 flex items-center gap-1.5 text-xs">
-              <Info className="w-4 h-4 text-[#F4364A] shrink-0" />
+          <div className="space-y-3 text-xs text-[#222222] leading-relaxed bg-[#F2F2F2] p-4 rounded-xl border border-[#D4D4D4]">
+            <h4 className="font-bold text-[#1B2A4A] flex items-center gap-1.5 text-xs">
+              <Info className="w-4 h-4 text-[#3D1152] shrink-0" />
               <span>How Does MAPOLY WiFi Capture Your MAC Address?</span>
             </h4>
             <p>
               Standard web browsers prevent websites from directly querying your physical network card for privacy reasons. However, when connecting to a campus Wi-Fi hotspot:
             </p>
-            <ol className="list-decimal pl-4 space-y-1.5 text-[11px] text-brand-900">
+            <ol className="list-decimal pl-4 space-y-1.5 text-[11px] text-[#222222]">
               <li>
-                <strong>Physical Wi-Fi Radio:</strong> When your device connects to <code className="bg-white border border-brand-200 px-1 py-0.5 rounded font-mono text-brand-950">MAPOLY_STUDENT_WIFI</code>, the campus router (MikroTik / Cisco) registers your hardware MAC in its ARP table.
+                <strong>Physical Wi-Fi Radio:</strong> When your device connects to <code className="bg-white border border-[#D4D4D4] px-1 py-0.5 rounded font-mono text-[#1B2A4A]">MAPOLY_STUDENT_WIFI</code>, the campus router (MikroTik / Cisco) registers your hardware MAC in its ARP table.
               </li>
               <li>
-                <strong>Gateway Redirection:</strong> The router intercepts your browser and appends your MAC directly to the portal URL (e.g., <code className="bg-white border border-brand-200 px-1 py-0.5 rounded font-mono text-brand-950">?mac=A4:C3:F0:88:91:2E</code>).
+                <strong>Gateway Redirection:</strong> The router intercepts your browser and appends your MAC directly to the portal URL (e.g., <code className="bg-white border border-[#D4D4D4] px-1 py-0.5 rounded font-mono text-[#1B2A4A]">?mac=A4:C3:F0:88:91:2E</code>).
               </li>
               <li>
                 <strong>Device Binding:</strong> When you purchase a 2-Day, Weekly, Bi-Weekly, or Monthly pass, the subscription is locked to this exact physical MAC. No other device can consume your time.
@@ -141,21 +141,21 @@ export const DeviceMacModal: React.FC<DeviceMacModalProps> = ({
           </div>
 
           {/* Test Router Injection Mode */}
-          <div className="pt-2 border-t border-brand-200">
+          <div className="pt-2 border-t border-[#D4D4D4]">
             {!isEditing ? (
               <div className="flex items-center justify-between text-xs">
-                <span className="text-brand-800">Testing different devices or routers?</span>
+                <span className="text-[#555555]">Testing different devices or routers?</span>
                 <button
                   type="button"
                   onClick={() => setIsEditing(true)}
-                  className="font-bold text-[#F4364A] hover:text-brand-800 hover:underline cursor-pointer"
+                  className="font-bold text-[#1B2A4A] hover:text-[#3D1152] hover:underline cursor-pointer"
                 >
                   Change / Simulate MAC
                 </button>
               </div>
             ) : (
               <form onSubmit={handleSaveCustomMac} className="space-y-2">
-                <label className="block text-xs font-bold text-brand-950">
+                <label className="block text-xs font-bold text-[#1B2A4A]">
                   Enter Custom Router MAC to Simulate:
                 </label>
                 <div className="flex gap-2">
@@ -164,18 +164,18 @@ export const DeviceMacModal: React.FC<DeviceMacModalProps> = ({
                     value={customMacInput}
                     onChange={(e) => setCustomMacInput(e.target.value)}
                     placeholder="e.g. 58:91:CF:3A:42:10"
-                    className="flex-1 px-3 py-1.5 bg-white border border-brand-300 rounded-lg text-xs font-mono uppercase text-brand-950 focus:outline-none focus:ring-1 focus:ring-[#F4364A]"
+                    className="flex-1 px-3 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs font-mono uppercase text-[#222222] placeholder:text-[#777777] focus:outline-none focus:ring-1 focus:ring-[#3D1152]"
                   />
                   <button
                     type="submit"
-                    className="px-3 py-1.5 bg-[#F4364A] hover:bg-brand-700 text-white font-bold text-xs rounded-lg transition-colors cursor-pointer"
+                    className="px-3 py-1.5 bg-[#F0A030] hover:bg-[#3D1152] text-[#222222] hover:text-white font-bold text-xs rounded-lg transition-colors cursor-pointer"
                   >
                     Apply
                   </button>
                   <button
                     type="button"
                     onClick={() => setIsEditing(false)}
-                    className="px-2.5 py-1.5 bg-white hover:bg-brand-50 text-brand-900 border border-brand-300 text-xs rounded-lg cursor-pointer"
+                    className="px-2.5 py-1.5 bg-white hover:bg-[#F2F2F2] text-[#222222] border border-[#CCCCCC] text-xs rounded-lg cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -184,15 +184,15 @@ export const DeviceMacModal: React.FC<DeviceMacModalProps> = ({
             )}
 
             {saveSuccess && (
-              <p className="text-[11px] text-brand-800 font-semibold mt-2 flex items-center gap-1">
-                <Check className="w-3.5 h-3.5 text-[#F4364A]" /> Hardware MAC updated for this device session.
+              <p className="text-[11px] text-[#1B2A4A] font-semibold mt-2 flex items-center gap-1">
+                <Check className="w-3.5 h-3.5 text-[#3D1152]" /> Hardware MAC updated for this device session.
               </p>
             )}
           </div>
 
           <button
             onClick={onClose}
-            className="w-full py-2.5 bg-[#F4364A] hover:bg-brand-700 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer shadow-sm"
+            className="w-full py-2.5 bg-[#1B2A4A] hover:bg-[#3D1152] text-white font-bold text-xs rounded-xl transition-colors cursor-pointer shadow-sm"
           >
             Close
           </button>
