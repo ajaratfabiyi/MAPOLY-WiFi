@@ -363,7 +363,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
       {/* Top Banner Header */}
       <div className="bg-[#3D1152] text-white px-4 py-5 sm:px-8 sm:py-6 text-center border-b border-[#2C0B3C]">
         <div className="flex justify-center mb-3">
-          <BrandLogo className="w-12 h-12 shadow-md" />
+          <BrandLogo className="w-14 h-14 rounded-xl shadow-md" />
         </div>
         <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold font-display tracking-tight text-white">
           Welcome to <span className="text-[#F0A030]">MAPOLY WiFi</span>

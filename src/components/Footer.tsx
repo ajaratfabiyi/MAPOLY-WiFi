@@ -12,7 +12,10 @@ export const Footer: React.FC = () => {
           </span>
         </div>
         <p className="text-center sm:text-right text-white/90">
-          © {new Date().getFullYear()} Moshood Abiola Polytechnic (MAPOLY). All rights reserved.
+          © {new Date().getFullYear()} ATIRC. All rights reserved.{' '}
+          <span className="block sm:inline sm:ml-2 text-white/90">
+            · Powered by <span className="font-bold text-[#F0A030]">ATIRC</span>
+          </span>
         </p>
       </div>
     </footer>
