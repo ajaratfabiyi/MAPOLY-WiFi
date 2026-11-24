@@ -22,6 +22,34 @@ export interface CapturedDeviceInfo {
 }
 
 const MAC_PATTERN = /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/;
+const SAVED_KEY = 'mapoly.routerDetails';
+
+interface SavedRouterDetails {
+  macAddress: string;
+  ipAddress: string;
+  linkLogin: string;
+  linkOrig: string;
+}
+
+// sessionStorage can be blocked or full (private windows). Failing to save is not an error.
+function saveRouterDetails(details: SavedRouterDetails): void {
+  try {
+    window.sessionStorage.setItem(SAVED_KEY, JSON.stringify(details));
+  } catch {
+    /* ignore: the portal still works without the saved copy */
+  }
+}
+
+function loadRouterDetails(): SavedRouterDetails | null {
+  try {
+    const raw = window.sessionStorage.getItem(SAVED_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SavedRouterDetails;
+    return MAC_PATTERN.test(parsed.macAddress) && parsed.linkLogin ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
 // Development-only MAC generator (never used when the gateway sends a MAC)
 function generateDevMac(): string {
@@ -83,10 +111,12 @@ export function getCapturedDeviceInfo(): CapturedDeviceInfo {
   const params = new URLSearchParams(window.location.search);
   const rawMac = (params.get('mac') || '').trim().toUpperCase();
   const rawIp = (params.get('ip') || '').trim();
+  // The router sends underscores (link_login); older links used hyphens. Accept both.
   const linkLogin = (params.get('link_login') || params.get('link-login') || '').trim();
   const linkOrig = (params.get('link_orig') || params.get('link-orig') || '').trim();
 
   if (MAC_PATTERN.test(rawMac)) {
+    saveRouterDetails({ macAddress: rawMac, ipAddress: rawIp, linkLogin, linkOrig });
     return {
       macAddress: rawMac,
       ipAddress: rawIp,
@@ -96,6 +126,22 @@ export function getCapturedDeviceInfo(): CapturedDeviceInfo {
       captureSource: 'MikroTik gateway redirect',
       linkLogin,
       linkOrig,
+    };
+  }
+
+  // The payment provider's redirect drops the gateway values from the URL. Use the copy
+  // saved earlier in this browser tab, so the paid device can still be sent to the router.
+  const saved = loadRouterDetails();
+  if (saved) {
+    return {
+      macAddress: saved.macAddress,
+      ipAddress: saved.ipAddress,
+      deviceName,
+      osName,
+      isRouterCaptured: true,
+      captureSource: 'Saved gateway details',
+      linkLogin: saved.linkLogin,
+      linkOrig: saved.linkOrig,
     };
   }
 

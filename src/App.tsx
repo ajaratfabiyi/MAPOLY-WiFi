@@ -5,6 +5,7 @@ import { StudentDashboard } from './components/StudentDashboard';
 import { Footer } from './components/Footer';
 import { UserSession } from './types';
 import { getCapturedDeviceInfo } from './utils/deviceInfo';
+import { handOffPaidDeviceToRouter } from './utils/routerHandoff';
 import {
   apiGetMe,
   apiLogout,
@@ -63,6 +64,7 @@ export default function App() {
       const url = new URL(window.location.href);
       const paystackRef = url.searchParams.get('reference') || url.searchParams.get('trxref');
       let verifiedToast: string | null = null;
+      let paidOk = false;
 
       if (paystackRef) {
         try {
@@ -70,6 +72,7 @@ export default function App() {
           const status = (verification.status || '').toLowerCase();
           if (status === 'success' || status === 'paid') {
             verifiedToast = 'Payment verified! Your MAPOLY WiFi subscription is active.';
+            paidOk = true;
           } else {
             verifiedToast = `Payment status: ${verification.status}.`;
           }
@@ -97,6 +100,16 @@ export default function App() {
         );
         if (verifiedToast) {
           showToast(verifiedToast);
+        }
+        // Returning from a hosted checkout: send the paid device to the router now.
+        if (paidOk) {
+          const captured = getCapturedDeviceInfo();
+          const paidDevice = mapped.linkedDevices.find(
+            (d) => d.macAddress.toUpperCase() === captured.macAddress
+          );
+          if (paidDevice?.backendId) {
+            await handOffPaidDeviceToRouter(paidDevice.backendId, captured);
+          }
         }
       } catch {
         // Not signed in (401) — keep login card visible
@@ -140,11 +153,11 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F2F2F2] flex flex-col font-sans text-[#222222] selection:bg-[#3D1152] selection:text-white">
+    <div className="min-h-screen bg-brand-50/40 flex flex-col font-sans text-brand-950 selection:bg-[#F4364A] selection:text-white">
       {/* Toast Notification */}
       {notificationToast && (
-        <div className="fixed top-6 right-4 z-50 bg-[#3D1152] text-white border-2 border-[#F0A030] shadow-xl rounded-xl px-4 py-3 text-xs sm:text-sm flex items-center gap-2.5 animate-in fade-in slide-in-from-top-4 duration-200">
-          <CheckCircle2 className="w-4 h-4 text-[#F0A030] shrink-0" />
+        <div className="fixed top-6 right-4 z-50 bg-[#F4364A] text-white border-2 border-white shadow-xl rounded-xl px-4 py-3 text-xs sm:text-sm flex items-center gap-2.5 animate-in fade-in slide-in-from-top-4 duration-200">
+          <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
           <span className="font-medium">{notificationToast}</span>
         </div>
       )}

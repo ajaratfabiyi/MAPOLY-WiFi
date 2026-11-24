@@ -225,6 +225,19 @@ export function apiVerifyPayment(reference: string): Promise<VerifyPaymentRespon
   });
 }
 
+export interface RouterTokenResponse {
+  username: string;
+  token: string;
+  expires_in: number;
+}
+
+/** A paid device's router login, issued from the dashboard session (no password). */
+export function apiGetRouterToken(deviceId: number): Promise<RouterTokenResponse> {
+  return apiRequest<RouterTokenResponse>(`/api/devices/${deviceId}/router-token`, {
+    method: 'POST',
+  });
+}
+
 function formatExpiryDate(isoString?: string | null): string {
   if (!isoString) return 'No active plan';
   const d = new Date(isoString);
