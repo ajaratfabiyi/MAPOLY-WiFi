@@ -23,9 +23,14 @@ import {
   X,
   Radio,
   Info,
+  ExternalLink,
 } from 'lucide-react';
 import { UserSession } from '../types';
-import { getCapturedDeviceInfo } from '../utils/deviceInfo';
+import {
+  getCapturedDeviceInfo,
+  isAndroidDevice,
+  openInChromeUrl,
+} from '../utils/deviceInfo';
 import { DeviceMacModal } from './DeviceMacModal';
 import { BrandLogo } from './BrandLogo';
 import { apiGetMe, apiLogin, apiRegister, mapMeToSession } from '../lib/api';
@@ -398,7 +403,23 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
         {/* FORM 1: LOGIN FORM */}
         {authMode === 'login' && (
-          <form onSubmit={handleLoginSubmit} className="space-y-4">
+          <>
+            {isAndroidDevice() && getCapturedDeviceInfo().isRouterCaptured && (
+              <div className="mb-5 p-4 bg-[#F2F2F2] border border-[#D4D4D4] rounded-xl space-y-2 text-center">
+                <a
+                  href={openInChromeUrl()}
+                  className="w-full py-3 px-4 bg-[#F0A030] hover:bg-[#3D1152] active:scale-[0.99] text-[#222222] hover:text-white font-bold text-sm rounded-xl shadow-md shadow-[#1B2A4A]/15 transition-all flex items-center justify-center gap-2 no-underline"
+                >
+                  <ExternalLink className="w-4 h-4 shrink-0" />
+                  <span>Open in Chrome to log in</span>
+                </a>
+                <p className="text-xs text-[#222222]">
+                  If nothing happens, tap the ⋮ menu at the top and choose Open in browser.
+                </p>
+              </div>
+            )}
+
+            <form onSubmit={handleLoginSubmit} className="space-y-4">
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-bold uppercase tracking-wider text-[#1B2A4A]">
@@ -498,6 +519,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               </p>
             </div>
           </form>
+          </>
         )}
 
         {/* FORM 2: SIGN UP / REGISTRATION FORM WITH USER TYPE DROPDOWN FIRST */}

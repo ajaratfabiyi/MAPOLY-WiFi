@@ -170,3 +170,17 @@ export function getCapturedDeviceInfo(): CapturedDeviceInfo {
     linkOrig,
   };
 }
+
+export function openInChromeUrl(): string {
+  if (typeof window === 'undefined') {
+    return '';
+  }
+  return `intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+}
+
+export function isAndroidDevice(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false;
+  }
+  return /Android/i.test(navigator.userAgent);
+}
