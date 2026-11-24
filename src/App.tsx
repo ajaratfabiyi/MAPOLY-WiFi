@@ -40,6 +40,7 @@ export default function App() {
     macAddress: capturedDevice.macAddress,
     macDetectionSource: capturedDevice.captureSource,
     activeDevices: 0,
+    points: 0,
     linkedDevices: [],
   };
 

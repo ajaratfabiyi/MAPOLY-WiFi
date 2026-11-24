@@ -339,6 +339,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           macAddress: deviceInfo.macAddress,
           macDetectionSource: deviceInfo.captureSource,
           activeDevices: 1,
+          points: 0,
           linkedDevices: [
             {
               id: 'dev_vouch_1',

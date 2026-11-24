@@ -41,6 +41,7 @@ export interface UserSession {
   macDetectionSource?: string;
   activeDevices: number;
   maxDevices?: number;
+  points: number;
   linkedDevices: LinkedDevice[];
 }
 
@@ -51,6 +52,8 @@ export interface DataPlan {
   duration: string;
   validity: string;
   priceNaira: number;
+  pointsAward: number;
+  pointsCost: number | null;
   popular?: boolean;
   features: string[];
   category: '2-days' | 'weekly' | 'bi-weekly' | 'monthly' | 'daily' | 'semester';
@@ -68,8 +71,10 @@ export interface PaymentReceipt {
   validity: string;
   studentMatric: string;
   tokenPin: string;
-  paymentMethod: 'card' | 'transfer' | 'ussd' | 'voucher';
+  paymentMethod: 'card' | 'transfer' | 'ussd' | 'voucher' | 'points';
   date: string;
   dataGB?: number;
+  pointsAwarded?: number;
+  pointsSpent?: number;
 }
 

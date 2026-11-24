@@ -34,6 +34,8 @@ import {
   Tablet,
   Menu,
   X,
+  Coins,
+  Sparkles,
 } from 'lucide-react';
 import { UserSession, LinkedDevice, DataPlan, PaymentReceipt } from '../types';
 import { DATA_PLANS } from '../data/mockData';
@@ -81,6 +83,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
   // Selected plan for checkout modal
   const [selectedPlanForPayment, setSelectedPlanForPayment] = useState<DataPlan | null>(null);
+  const [selectedPaymentMode, setSelectedPaymentMode] = useState<'cash' | 'points'>('cash');
   const [selectedTargetDevice, setSelectedTargetDevice] = useState<LinkedDevice | null>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
@@ -98,9 +101,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
   const [editingDeviceName, setEditingDeviceName] = useState('');
 
-  // Auto-renew & Live Plans state
+  // Auto-renew & Live Plans state (strictly populated from GET /api/plans)
   const [autoRenew, setAutoRenew] = useState(session.autoRenew ?? true);
-  const [plans, setPlans] = useState<DataPlan[]>(DATA_PLANS);
+  const [plans, setPlans] = useState<DataPlan[]>([]);
+  const [isLoadingPlans, setIsLoadingPlans] = useState(true);
+  const [plansError, setPlansError] = useState<string | null>(null);
 
   // Async action loading states
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -120,16 +125,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     setProfileEmail(session.email || '');
   }, [session.autoRenew, session.phone, session.email]);
 
-  // Fetch live plans from FastAPI backend
-  useEffect(() => {
-    let active = true;
-    const mapBackendPlans = (backendPlans: PlanOut[]): DataPlan[] => {
-      return backendPlans.map((bp) => {
-        const template = DATA_PLANS.find((p) => p.id === bp.id);
-        const days = Math.max(1, Math.round(bp.duration_hours / 24));
-        const durationLabel = `${days} ${days === 1 ? 'Day' : 'Days'} (${bp.duration_hours} Hours)`;
-        const category =
-          days <= 2
+  const mapBackendPlans = (backendPlans: PlanOut[]): DataPlan[] => {
+    return backendPlans.map((bp) => {
+      const days = Math.max(1, Math.round(bp.duration_hours / 24));
+      const durationLabel = `${days} ${days === 1 ? 'Day' : 'Days'} (${bp.duration_hours} Hours)`;
+      const category: DataPlan['category'] =
+        days <= 1
+          ? 'daily'
+          : days <= 2
             ? '2-days'
             : days <= 7
               ? 'weekly'
@@ -137,47 +140,88 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 ? 'bi-weekly'
                 : 'monthly';
 
-        if (template) {
-          return {
-            ...template,
-            title: bp.title || template.title,
-            priceNaira: bp.price_naira,
-            duration: durationLabel,
-            validity: durationLabel,
-            popular: bp.popular,
-            speedLimit: bp.speed_limit_mbps ? `Up to ${bp.speed_limit_mbps} Mbps` : template.speedLimit,
-          };
-        }
+      const template =
+        DATA_PLANS.find((p) => p.id === bp.id) ||
+        DATA_PLANS.find((p) => p.category === category);
 
+      const pointsAward = typeof bp.points_award === 'number' ? bp.points_award : 0;
+      const pointsCost = typeof bp.points_cost === 'number' ? bp.points_cost : null;
+
+      if (template) {
         return {
+          ...template,
           id: bp.id,
-          title: bp.title,
-          tagline: `Continuous ${bp.duration_hours}-hour unlimited campus internet access.`,
+          title: bp.title || template.title,
+          priceNaira: bp.price_naira,
+          pointsAward,
+          pointsCost,
           duration: durationLabel,
           validity: durationLabel,
-          priceNaira: bp.price_naira,
           popular: bp.popular,
-          speedLimit: bp.speed_limit_mbps ? `Up to ${bp.speed_limit_mbps} Mbps` : 'High-Speed Unlimited',
           category,
-          isUnlimited: true,
-          features: [
-            'Unlimited High-Speed Campus Internet',
-            `Continuous ${bp.duration_hours} Hours Validity from Activation`,
-            'No Data Limits or Megabyte Caps',
-            'Bound directly to this Device MAC Address',
-          ],
+          speedLimit: bp.speed_limit_mbps ? `Up to ${bp.speed_limit_mbps} Mbps` : template.speedLimit,
         };
-      });
-    };
+      }
+
+      return {
+        id: bp.id,
+        title: bp.title,
+        tagline: `Continuous ${bp.duration_hours}-hour unlimited campus internet access.`,
+        duration: durationLabel,
+        validity: durationLabel,
+        priceNaira: bp.price_naira,
+        pointsAward,
+        pointsCost,
+        popular: bp.popular,
+        speedLimit: bp.speed_limit_mbps ? `Up to ${bp.speed_limit_mbps} Mbps` : 'High-Speed Unlimited',
+        category,
+        isUnlimited: true,
+        features: [
+          'Unlimited High-Speed Campus Internet',
+          `Continuous ${bp.duration_hours} Hours Validity from Activation`,
+          'No Data Limits or Megabyte Caps',
+          'Bound directly to this Device MAC Address',
+        ],
+      };
+    });
+  };
+
+  const fetchPlans = async () => {
+    setIsLoadingPlans(true);
+    setPlansError(null);
+    try {
+      const backendPlans = await apiListPlans();
+      setPlans(Array.isArray(backendPlans) ? mapBackendPlans(backendPlans) : []);
+    } catch (err) {
+      setPlansError(
+        err instanceof Error ? err.message : 'Unable to load internet plans from server.'
+      );
+      setPlans([]);
+    } finally {
+      setIsLoadingPlans(false);
+    }
+  };
+
+  // Fetch live plans from FastAPI backend
+  useEffect(() => {
+    let active = true;
+    setIsLoadingPlans(true);
+    setPlansError(null);
 
     apiListPlans()
       .then((backendPlans) => {
-        if (active && Array.isArray(backendPlans) && backendPlans.length > 0) {
-          setPlans(mapBackendPlans(backendPlans));
-        }
+        if (!active) return;
+        setPlans(Array.isArray(backendPlans) ? mapBackendPlans(backendPlans) : []);
       })
-      .catch(() => {
-        // Fallback to built-in plan metadata if network temporarily fails
+      .catch((err) => {
+        if (!active) return;
+        setPlansError(
+          err instanceof Error ? err.message : 'Unable to load internet plans from server.'
+        );
+        setPlans([]);
+      })
+      .finally(() => {
+        if (active) setIsLoadingPlans(false);
       });
 
     return () => {
@@ -447,16 +491,25 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     }
   };
 
-  const handleOpenBuyPlan = (plan: DataPlan) => {
+  const handleOpenBuyPlan = (plan: DataPlan, mode: 'cash' | 'points' = 'cash') => {
     setSelectedPlanForPayment(plan);
+    setSelectedPaymentMode(mode);
     setIsPaymentModalOpen(true);
   };
 
-  const handlePaymentComplete = (_receipt: PaymentReceipt, updatedSession: UserSession) => {
+  const handlePaymentComplete = (receipt: PaymentReceipt, updatedSession: UserSession) => {
     setIsPaymentModalOpen(false);
     setSelectedTargetDevice(null);
     onUpdateSession(updatedSession);
-    showToast(`Subscription activated! ${updatedSession.planName} is now active.`);
+    if (receipt.paymentMethod === 'points') {
+      showToast(
+        `Plan activated with ${(receipt.pointsSpent ?? 0).toLocaleString()} points! ${updatedSession.planName} is now active.`
+      );
+    } else {
+      showToast(
+        `Subscription activated! You earned ${(receipt.pointsAwarded ?? 0).toLocaleString()} points.`
+      );
+    }
     setActiveTab('manage-devices');
   };
 
@@ -826,9 +879,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               {activeTab === 'settings' && 'Account Settings & Password'}
             </h2>
             <p className="text-xs text-[#555555] mt-0.5">
-              {activeTab === 'overview' && 'Manage your active device, current plan, and automatic subscription renewal.'}
+              {activeTab === 'overview' && 'Manage your active device, points balance, current plan, and automatic subscription renewal.'}
               {activeTab === 'manage-devices' && 'See all devices linked to this account, check their current plan, and update plans or toggle auto-renewal.'}
-              {activeTab === 'buy-plan' && 'Choose a 2-Day, Weekly, Bi-Weekly, or Monthly pass bound directly to your device MAC address.'}
+              {activeTab === 'buy-plan' && 'Choose an unlimited internet pass bound directly to your device MAC address — pay with Paystack or redeem points.'}
               {activeTab === 'profile' && 'View and manage your registered student identity credentials.'}
               {activeTab === 'settings' && 'Update your WiFi portal password and security preferences.'}
             </p>
@@ -950,6 +1003,35 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   )}
                 </div>
               </div>
+            </div>
+
+            {/* Points Balance Card */}
+            <div className="p-4 sm:p-5 bg-white border border-[#D4D4D4] rounded-2xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-11 h-11 rounded-xl bg-[#3D1152] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Coins className="w-5 h-5 text-[#F0A030]" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#1B2A4A] block">
+                    Rewards & Points Wallet
+                  </span>
+                  <div className="text-base sm:text-lg font-extrabold font-display text-[#1B2A4A]">
+                    Your points: {(session.points ?? 0).toLocaleString()} (1 point = ₦1)
+                  </div>
+                  <p className="text-xs text-[#555555]">
+                    Cash value: <strong className="text-[#222222]">₦{(session.points ?? 0).toLocaleString()}</strong> · Earn points on cash plan purchases and redeem them on eligible plans.
+                  </p>
+                </div>
+              </div>
+              {canBuyPlans && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('buy-plan')}
+                  className="px-4 py-2 bg-[#1B2A4A] hover:bg-[#3D1152] text-white text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap self-start sm:self-auto"
+                >
+                  Use Points on Plans
+                </button>
+              )}
             </div>
 
             {/* Linked Devices List */}
@@ -1385,67 +1467,130 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </div>
             )}
 
-            {/* Plans Grid: 2 Days, Weekly, Bi-Weekly, Monthly */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {plans.map((plan) => (
-                <div
-                  key={plan.id}
-                  className={`bg-white rounded-2xl p-6 border transition-all flex flex-col justify-between shadow-xs relative ${
-                    plan.popular
-                      ? 'border-[#F0A030] ring-2 ring-[#F0A030]/30 shadow-md'
-                      : 'border-[#D4D4D4] hover:border-[#3D1152]/70 hover:shadow-md'
-                  }`}
-                >
-                  {plan.popular && (
-                    <div className="absolute -top-3 right-6 bg-[#F0A030] text-[#222222] text-[10px] font-extrabold uppercase tracking-wider px-3 py-0.5 rounded-full shadow-sm">
-                      Most Popular Pass
+            {/* Points Balance Summary Strip */}
+            <div className="p-3.5 sm:p-4 bg-white border border-[#D4D4D4] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
+              <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-[#1B2A4A]">
+                <Coins className="w-4 h-4 text-[#3D1152] shrink-0" />
+                <span>
+                  Your points: {(session.points ?? 0).toLocaleString()} (1 point = ₦1)
+                </span>
+              </div>
+              <span className="text-xs font-semibold text-[#555555]">
+                Redeemable value: <strong className="text-[#222222]">₦{(session.points ?? 0).toLocaleString()}</strong>
+              </span>
+            </div>
+
+            {/* Plans Grid (Strictly synced from GET /api/plans) */}
+            {isLoadingPlans ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {[1, 2, 3, 4].map((skeleton) => (
+                  <div
+                    key={skeleton}
+                    className="bg-white rounded-2xl p-6 border border-[#D4D4D4] animate-pulse space-y-4 h-72"
+                  >
+                    <div className="h-4 bg-[#F2F2F2] rounded w-1/3"></div>
+                    <div className="h-6 bg-[#F2F2F2] rounded w-2/3"></div>
+                    <div className="h-10 bg-[#F2F2F2] rounded w-1/2"></div>
+                    <div className="space-y-2 pt-2">
+                      <div className="h-3 bg-[#F2F2F2] rounded w-full"></div>
+                      <div className="h-3 bg-[#F2F2F2] rounded w-5/6"></div>
                     </div>
-                  )}
-
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="px-2.5 py-0.5 rounded-md bg-[#F2F2F2] text-[#1B2A4A] font-bold text-xs border border-[#D4D4D4]">
-                        {plan.duration}
-                      </span>
-                      <span className="text-[11px] font-bold text-[#3D1152] uppercase tracking-wider">
-                        Unlimited Access
-                      </span>
-                    </div>
-
-                    <h3 className="text-lg font-bold text-[#1B2A4A] mt-1">{plan.title}</h3>
-                    <p className="text-xs text-[#555555] mt-1 leading-relaxed">{plan.tagline}</p>
-
-                    <div className="my-4 pt-3 border-t border-[#E2E2E2] flex items-baseline gap-2">
-                      <span className="text-3xl font-extrabold font-display text-[#222222]">
-                        ₦{plan.priceNaira.toLocaleString()}
-                      </span>
-                      <span className="text-xs text-[#555555] font-medium">/ {plan.duration} (Unlimited)</span>
-                    </div>
-
-                    <ul className="space-y-2 mb-6">
-                      {plan.features.map((feat, idx) => (
-                        <li key={idx} className="flex items-start gap-2 text-xs text-[#222222]">
-                          <Check className="w-3.5 h-3.5 text-[#3D1152] shrink-0 mt-0.5" />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
                   </div>
-
-                  <button
-                    onClick={() => handleOpenBuyPlan(plan)}
-                    className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-[0.98] ${
+                ))}
+              </div>
+            ) : plansError ? (
+              <div className="p-6 bg-white border border-[#D4D4D4] rounded-2xl text-center space-y-3">
+                <AlertCircle className="w-8 h-8 text-[#3D1152] mx-auto" />
+                <p className="text-sm font-bold text-[#1B2A4A]">{plansError}</p>
+                <button
+                  type="button"
+                  onClick={fetchPlans}
+                  className="px-4 py-2 bg-[#F0A030] hover:bg-[#3D1152] text-[#222222] hover:text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                >
+                  Retry Loading Plans
+                </button>
+              </div>
+            ) : plans.length === 0 ? (
+              <div className="p-6 bg-white border border-[#D4D4D4] rounded-2xl text-center text-sm text-[#555555]">
+                No internet plans are currently available.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {plans.map((plan) => (
+                  <div
+                    key={plan.id}
+                    className={`bg-white rounded-2xl p-6 border transition-all flex flex-col justify-between shadow-xs relative ${
                       plan.popular
-                        ? 'bg-[#F0A030] hover:bg-[#3D1152] text-[#222222] hover:text-white'
-                        : 'bg-[#1B2A4A] hover:bg-[#3D1152] text-white'
+                        ? 'border-[#F0A030] ring-2 ring-[#F0A030]/30 shadow-md'
+                        : 'border-[#D4D4D4] hover:border-[#3D1152]/70 hover:shadow-md'
                     }`}
                   >
-                    <CreditCard className="w-4 h-4" />
-                    <span>Subscribe & Pay ₦{plan.priceNaira.toLocaleString()}</span>
-                  </button>
-                </div>
-              ))}
-            </div>
+                    {plan.popular && (
+                      <div className="absolute -top-3 right-6 bg-[#F0A030] text-[#222222] text-[10px] font-extrabold uppercase tracking-wider px-3 py-0.5 rounded-full shadow-sm">
+                        Most Popular Pass
+                      </div>
+                    )}
+
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="px-2.5 py-0.5 rounded-md bg-[#F2F2F2] text-[#1B2A4A] font-bold text-xs border border-[#D4D4D4]">
+                          {plan.duration}
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F2F2F2] text-[#3D1152] font-bold text-[11px] border border-[#D4D4D4]">
+                          <Sparkles className="w-3 h-3" />
+                          <span>Earn {plan.pointsAward.toLocaleString()} points</span>
+                        </span>
+                      </div>
+
+                      <h3 className="text-lg font-bold text-[#1B2A4A] mt-1">{plan.title}</h3>
+                      <p className="text-xs text-[#555555] mt-1 leading-relaxed">{plan.tagline}</p>
+
+                      <div className="my-4 pt-3 border-t border-[#E2E2E2] flex items-baseline gap-2">
+                        <span className="text-3xl font-extrabold font-display text-[#222222]">
+                          ₦{plan.priceNaira.toLocaleString()}
+                        </span>
+                        <span className="text-xs text-[#555555] font-medium">/ {plan.duration} (Unlimited)</span>
+                      </div>
+
+                      <ul className="space-y-2 mb-6">
+                        {plan.features.map((feat, idx) => (
+                          <li key={idx} className="flex items-start gap-2 text-xs text-[#222222]">
+                            <Check className="w-3.5 h-3.5 text-[#3D1152] shrink-0 mt-0.5" />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenBuyPlan(plan, 'cash')}
+                        className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-[0.98] ${
+                          plan.popular
+                            ? 'bg-[#F0A030] hover:bg-[#3D1152] text-[#222222] hover:text-white'
+                            : 'bg-[#1B2A4A] hover:bg-[#3D1152] text-white'
+                        }`}
+                      >
+                        <CreditCard className="w-4 h-4" />
+                        <span>Subscribe & Pay ₦{plan.priceNaira.toLocaleString()}</span>
+                      </button>
+
+                      {plan.pointsCost !== null && plan.pointsCost !== undefined && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenBuyPlan(plan, 'points')}
+                          className="w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer bg-[#3D1152] hover:bg-[#1B2A4A] text-white shadow-xs active:scale-[0.98]"
+                        >
+                          <Coins className="w-4 h-4 text-[#F0A030]" />
+                          <span>Buy with {plan.pointsCost.toLocaleString()} points</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -1859,6 +2004,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       <PaymentModal
         isOpen={isPaymentModalOpen}
         plan={selectedPlanForPayment}
+        initialMode={selectedPaymentMode}
         currentSession={session}
         targetDeviceId={selectedTargetDevice?.id}
         targetDeviceBackendId={selectedTargetDevice?.backendId}

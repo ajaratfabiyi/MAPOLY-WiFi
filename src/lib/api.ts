@@ -76,6 +76,7 @@ export interface MeResponse {
   days_left: number | null;
   auto_renew: boolean;
   max_devices: number | null;
+  points: number;
   devices: DeviceOut[];
 }
 
@@ -84,8 +85,17 @@ export interface PlanOut {
   title: string;
   duration_hours: number;
   price_naira: number;
+  points_award: number;
+  points_cost: number | null;
   speed_limit_mbps: number | null;
   popular: boolean;
+}
+
+export interface RedeemPointsResponse {
+  status: string;
+  reference: string;
+  points_balance: number;
+  access_expires_at: string | null;
 }
 
 export interface InitializePaymentResponse {
@@ -225,6 +235,35 @@ export function apiVerifyPayment(reference: string): Promise<VerifyPaymentRespon
   });
 }
 
+export async function apiRedeemPoints(
+  planId: string,
+  deviceId: number
+): Promise<RedeemPointsResponse> {
+  const baseUrl = getApiBaseUrl();
+  const res = await fetch(`${baseUrl}/api/points/redeem`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ plan_id: planId, device_id: deviceId }),
+  });
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const statusFallback =
+      res.status === 402
+        ? 'Not enough points to buy this plan.'
+        : res.status === 422
+          ? 'This plan cannot be bought with points.'
+          : res.status === 403
+            ? 'Device or account not allowed.'
+            : `Request failed (${res.status})`;
+    throw new Error(parseErrorDetail(data, statusFallback));
+  }
+  return data as RedeemPointsResponse;
+}
+
 export interface RouterTokenResponse {
   username: string;
   token: string;
@@ -351,6 +390,7 @@ export function mapMeToSession(
     macAddress: currentDevice?.macAddress || capturedDevice.macAddress,
     macDetectionSource: capturedDevice.captureSource,
     activeDevices: devices.length || 1,
+    points: typeof me.points === 'number' ? me.points : 0,
     linkedDevices: devices,
   };
 }
