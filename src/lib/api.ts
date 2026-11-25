@@ -65,8 +65,13 @@ export interface DeviceOut {
 }
 
 export interface MeResponse {
+  id?: number;
   email: string;
+  full_name?: string | null;
   user_type: string;
+  is_admin?: boolean;
+  must_change_password?: boolean;
+  is_active?: boolean;
   matric_no: string | null;
   department: string | null;
   level: string | null;
@@ -78,6 +83,13 @@ export interface MeResponse {
   max_devices: number | null;
   points: number;
   devices: DeviceOut[];
+}
+
+export interface PublicAnnouncement {
+  id: number;
+  message: string;
+  active?: boolean;
+  created_at?: string | null;
 }
 
 export interface PlanOut {
@@ -109,7 +121,7 @@ export interface VerifyPaymentResponse {
   access_expires_at?: string | null;
 }
 
-function parseErrorDetail(data: any, fallback: string): string {
+export function parseErrorDetail(data: any, fallback: string): string {
   if (!data) return fallback;
   if (typeof data.detail === 'string') return data.detail;
   if (Array.isArray(data.detail) && data.detail.length > 0) {
@@ -120,7 +132,7 @@ function parseErrorDetail(data: any, fallback: string): string {
   return fallback;
 }
 
-async function apiRequest<T>(
+export async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
@@ -134,7 +146,23 @@ async function apiRequest<T>(
     },
   });
 
-  const data = await res.json().catch(() => null);
+  if (res.status === 204) {
+    if (!res.ok) {
+      throw new Error(`Request failed (${res.status})`);
+    }
+    return undefined as T;
+  }
+
+  const text = await res.text().catch(() => '');
+  let data: any = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+
   if (!res.ok) {
     throw new Error(parseErrorDetail(data, `Request failed (${res.status})`));
   }
@@ -155,7 +183,18 @@ export function apiRegister(payload: RegisterRequestPayload): Promise<MessageRes
   });
 }
 
-export function apiLogout(): Promise<MessageResponse> {
+export async function apiLogout(): Promise<MessageResponse> {
+  const baseUrl = getApiBaseUrl();
+  const primary = await fetch(`${baseUrl}/api/logout`, {
+    method: 'POST',
+    credentials: 'include',
+  }).catch(() => null);
+
+  if (primary && (primary.ok || primary.status === 204)) {
+    const data = await primary.json().catch(() => null);
+    return (data as MessageResponse) || { ok: true };
+  }
+
   return apiRequest<MessageResponse>('/api/auth/logout', {
     method: 'POST',
   });
@@ -169,6 +208,66 @@ export function apiChangePassword(payload: {
     method: 'POST',
     body: JSON.stringify(payload),
   });
+}
+
+export async function apiUpdateMyPassword(payload: {
+  current_password: string;
+  new_password: string;
+}): Promise<void> {
+  const baseUrl = getApiBaseUrl();
+  const res = await fetch(`${baseUrl}/api/me/password`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (res.status === 204) {
+    return;
+  }
+
+  const text = await res.text().catch(() => '');
+  let data: any = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!res.ok) {
+    const fallback =
+      res.status === 401
+        ? 'Current password is incorrect.'
+        : res.status === 422
+          ? 'New password must be different and at least 8 characters long.'
+          : `Request failed (${res.status})`;
+    throw new Error(parseErrorDetail(data, fallback));
+  }
+}
+
+export async function apiListPublicAnnouncements(): Promise<PublicAnnouncement[]> {
+  const data = await apiRequest<any>('/api/announcements', {
+    method: 'GET',
+  });
+  const list = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.items)
+      ? data.items
+      : Array.isArray(data?.announcements)
+        ? data.announcements
+        : [];
+  return list
+    .filter((item: any) => item && typeof item.message === 'string' && item.active !== false)
+    .map((item: any) => ({
+      id: Number(item.id),
+      message: String(item.message),
+      active: item.active !== false,
+      created_at: item.created_at ?? null,
+    }));
 }
 
 export function apiGetMe(): Promise<MeResponse> {
@@ -367,7 +466,11 @@ export function mapMeToSession(
       : computeDaysLeft(me.access_expires_at);
 
   return {
+    id: me.id,
     isLoggedIn: true,
+    isAdmin: Boolean(me.is_admin),
+    mustChangePassword: Boolean(me.must_change_password),
+    fullName: me.full_name || undefined,
     userType: normalizedUserType,
     matricNo: me.matric_no || '',
     email: me.email,
@@ -390,6 +493,7 @@ export function mapMeToSession(
     macAddress: currentDevice?.macAddress || capturedDevice.macAddress,
     macDetectionSource: capturedDevice.captureSource,
     activeDevices: devices.length || 1,
+    maxDevices: me.max_devices ?? undefined,
     points: typeof me.points === 'number' ? me.points : 0,
     linkedDevices: devices,
   };

@@ -44,12 +44,12 @@ import { DeviceMacModal } from './DeviceMacModal';
 import { BrandLogo } from './BrandLogo';
 import {
   apiAddDevice,
-  apiChangePassword,
   apiDeleteDevice,
   apiGetMe,
   apiListPlans,
   apiUpdateDevice,
   apiUpdateMe,
+  apiUpdateMyPassword,
   mapMeToSession,
   PlanOut,
 } from '../lib/api';
@@ -300,8 +300,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     }
   };
 
-  // Password Strength Calculation (6+ characters check)
-  const isNewPasswordMinLength = newPassword.length >= 6;
+  // Password Strength Calculation (8+ characters check)
+  const isNewPasswordMinLength = newPassword.length >= 8;
   const hasLetters = /[a-zA-Z]/.test(newPassword);
   const hasNumbers = /[0-9]/.test(newPassword);
   const newPasswordsMatch = confirmNewPassword.length > 0 && newPassword === confirmNewPassword;
@@ -310,21 +310,21 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     if (newPassword.length === 0) {
       return { score: 0, text: 'Enter new password', color: 'bg-[#D4D4D4]', textClass: 'text-[#777777]' };
     }
-    if (newPassword.length < 6) {
+    if (newPassword.length < 8) {
       return {
         score: 1,
-        text: `Too Short (${6 - newPassword.length} more chars needed)`,
+        text: `Too Short (${8 - newPassword.length} more chars needed)`,
         color: 'bg-[#F0A030]',
         textClass: 'text-[#1B2A4A] font-semibold',
       };
     }
-    if (hasLetters && hasNumbers && newPassword.length >= 8) {
+    if (hasLetters && hasNumbers && newPassword.length >= 10) {
       return { score: 4, text: 'Strong Password', color: 'bg-[#3D1152]', textClass: 'text-[#3D1152] font-bold' };
     }
     if (hasLetters && hasNumbers) {
       return { score: 3, text: 'Good Password', color: 'bg-[#1B2A4A]', textClass: 'text-[#1B2A4A] font-semibold' };
     }
-    return { score: 2, text: 'Fair (6+ chars)', color: 'bg-[#F0A030]', textClass: 'text-[#222222] font-medium' };
+    return { score: 2, text: 'Fair (8+ chars)', color: 'bg-[#F0A030]', textClass: 'text-[#222222] font-medium' };
   };
 
   const strength = calculatePasswordStrength();
@@ -339,8 +339,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       setPasswordErrorMessage('Please enter your current password.');
       return;
     }
-    if (newPassword.length < 6) {
-      setPasswordErrorMessage('New password must be at least 6 characters long.');
+    if (newPassword.length < 8) {
+      setPasswordErrorMessage('New password must be at least 8 characters long.');
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordErrorMessage('New password must be different from your current password.');
       return;
     }
     if (newPassword !== confirmNewPassword) {
@@ -350,12 +354,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
     setIsUpdatingPassword(true);
     try {
-      const res = await apiChangePassword({
+      await apiUpdateMyPassword({
         current_password: currentPassword,
         new_password: newPassword,
       });
       setPasswordSuccessMessage(
-        res.message || 'Your MAPOLY WiFi portal password has been updated successfully!'
+        'Your MAPOLY WiFi portal password has been updated successfully!'
       );
       setCurrentPassword('');
       setNewPassword('');
@@ -1790,9 +1794,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       <input
                         type={showNewPassword ? 'text' : 'password'}
                         required
+                        minLength={8}
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Min 6 characters"
+                        placeholder="Min 8 characters"
                         className="w-full pl-10 pr-11 py-2.5 bg-white border border-[#CCCCCC] rounded-xl text-sm text-[#222222] placeholder:text-[#777777] focus:outline-none focus:ring-2 focus:ring-[#3D1152] focus:border-[#3D1152]"
                       />
                       <button
@@ -1805,7 +1810,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       </button>
                     </div>
 
-                    {/* 6-character meter bar */}
+                    {/* 8-character meter bar */}
                     <div className="mt-2 space-y-1">
                       <div className="grid grid-cols-4 gap-1 h-1.5">
                         <div className={`h-full rounded-full ${strength.score >= 1 ? strength.color : 'bg-[#E2E2E2]'}`}></div>
@@ -1816,10 +1821,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       <span className="text-[11px] text-[#555555] flex items-center gap-1">
                         {isNewPasswordMinLength ? (
                           <span className="text-[#1B2A4A] font-bold flex items-center gap-1">
-                            <Check className="w-3 h-3 stroke-[3] text-[#3D1152]" /> 6+ characters (strength met)
+                            <Check className="w-3 h-3 stroke-[3] text-[#3D1152]" /> 8+ characters (strength met)
                           </span>
                         ) : (
-                          'Must contain at least 6 characters'
+                          'Must contain at least 8 characters'
                         )}
                       </span>
                     </div>

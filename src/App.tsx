@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import { CaptiveAuthCard } from './components/CaptiveAuthCard';
 import { StudentDashboard } from './components/StudentDashboard';
+import { ForcePasswordChange } from './components/ForcePasswordChange';
+import { AnnouncementBanner } from './components/AnnouncementBanner';
 import { Footer } from './components/Footer';
 import { UserSession } from './types';
 import { getCapturedDeviceInfo } from './utils/deviceInfo';
@@ -13,11 +15,25 @@ import {
   mapMeToSession,
 } from './lib/api';
 
+const AdminLoginPage = React.lazy(() =>
+  import('./components/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage }))
+);
+const AdminDashboard = React.lazy(() =>
+  import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+
+function normalizePathname(raw: string): string {
+  const cleaned = raw.replace(/\/+$/, '');
+  return cleaned || '/';
+}
+
 export default function App() {
   const capturedDevice = getCapturedDeviceInfo();
 
   const defaultEmptySession: UserSession = {
     isLoggedIn: false,
+    isAdmin: false,
+    mustChangePassword: false,
     userType: 'student',
     matricNo: '',
     email: '',
@@ -44,12 +60,36 @@ export default function App() {
     linkedDevices: [],
   };
 
-  // Student Session State (starts logged out unless backend session cookie exists)
+  const [pathname, setPathname] = useState<string>(() =>
+    normalizePathname(window.location.pathname)
+  );
+  const [sessionBootstrapping, setSessionBootstrapping] = useState(true);
   const [session, setSession] = useState<UserSession>(defaultEmptySession);
-  const [dashboardTab, setDashboardTab] = useState<'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings'>('overview');
+  const [dashboardTab, setDashboardTab] = useState<
+    'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings'
+  >('overview');
   const [notificationToast, setNotificationToast] = useState<string | null>(null);
 
-  // Trigger Notification Toast
+  const navigateTo = (targetPath: string, replace = false) => {
+    const normalized = normalizePathname(targetPath);
+    if (normalizePathname(window.location.pathname) !== normalized) {
+      if (replace) {
+        window.history.replaceState({}, '', normalized);
+      } else {
+        window.history.pushState({}, '', normalized);
+      }
+    }
+    setPathname(normalized);
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      setPathname(normalizePathname(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const showToast = (msg: string) => {
     setNotificationToast(msg);
     setTimeout(() => {
@@ -63,6 +103,7 @@ export default function App() {
 
     const bootstrapSession = async () => {
       const url = new URL(window.location.href);
+      const currentPath = normalizePathname(url.pathname);
       const paystackRef = url.searchParams.get('reference') || url.searchParams.get('trxref');
       let verifiedToast: string | null = null;
       let paidOk = false;
@@ -95,6 +136,26 @@ export default function App() {
         const me = await apiGetMe();
         if (!active) return;
         const mapped = mapMeToSession(me, getCapturedDeviceInfo());
+
+        // Admins accessing /login/admin while already authenticated go straight to /admin
+        if (currentPath === '/login/admin' && mapped.isAdmin) {
+          setSession(mapped);
+          navigateTo('/admin', true);
+          return;
+        }
+
+        // Non-admins attempting /admin are sent to /login/admin
+        if (currentPath === '/admin' && !mapped.isAdmin) {
+          navigateTo('/login/admin', true);
+          return;
+        }
+
+        // Normal portal (/) does not log an admin into the student dashboard
+        if (currentPath !== '/admin' && currentPath !== '/login/admin' && mapped.isAdmin) {
+          setSession(defaultEmptySession);
+          return;
+        }
+
         setSession(mapped);
         setDashboardTab(
           mapped.daysLeft > 0 || mapped.userType === 'gated' ? 'overview' : 'buy-plan'
@@ -103,7 +164,7 @@ export default function App() {
           showToast(verifiedToast);
         }
         // Returning from a hosted checkout: send the paid device to the router now.
-        if (paidOk) {
+        if (paidOk && !mapped.isAdmin) {
           const captured = getCapturedDeviceInfo();
           const paidDevice = mapped.linkedDevices.find(
             (d) => d.macAddress.toUpperCase() === captured.macAddress
@@ -113,10 +174,16 @@ export default function App() {
           }
         }
       } catch {
-        // Not signed in (401) — keep login card visible
-        if (active && verifiedToast) {
+        // Not signed in (401)
+        if (!active) return;
+        if (currentPath === '/admin') {
+          navigateTo('/login/admin', true);
+        }
+        if (verifiedToast) {
           showToast(verifiedToast);
         }
+      } finally {
+        if (active) setSessionBootstrapping(false);
       }
     };
 
@@ -126,22 +193,63 @@ export default function App() {
     };
   }, []);
 
-  // Handlers
-  const handleLoginSuccess = (
+  // Guard /admin route on client-side navigation
+  useEffect(() => {
+    if (sessionBootstrapping) return;
+    if (pathname === '/admin' && (!session.isLoggedIn || !session.isAdmin)) {
+      navigateTo('/login/admin', true);
+    } else if (pathname === '/login/admin' && session.isLoggedIn && session.isAdmin) {
+      navigateTo('/admin', true);
+    }
+  }, [pathname, sessionBootstrapping, session.isLoggedIn, session.isAdmin]);
+
+  // Student login handler
+  const handleLoginSuccess = async (
     newSession: UserSession,
     targetTab: 'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings' = 'overview'
   ) => {
+    if (newSession.isAdmin) {
+      await apiLogout().catch(() => {});
+      setSession(defaultEmptySession);
+      showToast('Admins sign in at /login/admin');
+      return;
+    }
+
     setSession(newSession);
     setDashboardTab(targetTab);
     if (targetTab === 'buy-plan') {
-      showToast(`Registration complete! Choose an internet pass to activate your access.`);
+      showToast('Registration complete! Choose an internet pass to activate your access.');
     } else {
       showToast('Welcome! Connected to MAPOLY WiFi.');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Admin login handler
+  const handleAdminLoginSuccess = (adminSession: UserSession) => {
+    setSession(adminSession);
+    navigateTo('/admin');
+    showToast('Signed in to MAPOLY WiFi Admin.');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Reload /api/me after forced temporary password change
+  const handleForcedPasswordChanged = async () => {
+    const me = await apiGetMe();
+    const refreshed = mapMeToSession(me, getCapturedDeviceInfo());
+    setSession(refreshed);
+    showToast('Password updated. Welcome!');
+    if (refreshed.isAdmin) {
+      navigateTo('/admin', true);
+    } else {
+      setDashboardTab(
+        refreshed.daysLeft > 0 || refreshed.userType === 'gated' ? 'overview' : 'buy-plan'
+      );
+    }
+  };
+
   const handleLogout = async () => {
+    const wasAdmin = Boolean(session.isAdmin) || pathname === '/admin';
     try {
       await apiLogout();
     } catch {
@@ -149,12 +257,39 @@ export default function App() {
     } finally {
       setSession(defaultEmptySession);
       setDashboardTab('overview');
-      showToast('You have disconnected from the MAPOLY WiFi network.');
+      if (wasAdmin) {
+        navigateTo('/login/admin');
+        showToast('Signed out of MAPOLY WiFi Admin.');
+      } else {
+        showToast('You have disconnected from the MAPOLY WiFi network.');
+      }
     }
   };
 
+  // Full-screen forced password change before any other page
+  if (session.isLoggedIn && session.mustChangePassword) {
+    return (
+      <ForcePasswordChange
+        email={session.email}
+        isAdmin={session.isAdmin}
+        onPasswordChanged={handleForcedPasswordChanged}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  const isAdminLoginRoute = pathname === '/login/admin';
+  const isAdminRoute = pathname === '/admin';
+
+  const loadingFallback = (
+    <div className="w-full py-16 flex flex-col items-center justify-center text-xs text-[#555555]">
+      <Loader2 className="w-6 h-6 animate-spin text-[#3D1152] mb-2" />
+      <span>Loading...</span>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-brand-50/40 flex flex-col font-sans text-brand-950 selection:bg-[#F4364A] selection:text-white">
+    <div className="min-h-screen bg-brand-50/40 flex flex-col font-sans text-brand-950 selection:bg-[#F4364A] selection:text-white overflow-x-hidden">
       {/* Toast Notification */}
       {notificationToast && (
         <div className="fixed top-6 right-4 z-50 bg-[#F4364A] text-white border-2 border-white shadow-xl rounded-xl px-4 py-3 text-xs sm:text-sm flex items-center gap-2.5 animate-in fade-in slide-in-from-top-4 duration-200">
@@ -163,31 +298,54 @@ export default function App() {
         </div>
       )}
 
-      {/* Nav bar is hidden per user request */}
+      {/* Public announcements banner on home page */}
+      {!isAdminLoginRoute && !isAdminRoute && <AnnouncementBanner />}
 
       <main className="flex-1 w-full flex items-center justify-center">
-        {/* HERO SECTION / CAPTIVE LOGIN & SIGN UP SECTION */}
         <section
           id="portal-section"
-          className="w-full py-4 sm:py-8 md:py-12 overflow-hidden flex-1 flex flex-col justify-center"
+          className="w-full py-4 sm:py-8 md:py-10 flex-1 flex flex-col justify-center"
         >
-          <div className={`${session.isLoggedIn ? 'max-w-6xl' : 'max-w-xl'} w-full mx-auto px-2.5 sm:px-4 md:px-6 transition-all`}>
-            <div id="portal">
-              {session.isLoggedIn ? (
-                <StudentDashboard
-                  session={session}
-                  onLogout={handleLogout}
-                  onUpdateSession={setSession}
-                  showToast={showToast}
-                  initialTab={dashboardTab}
+          {isAdminLoginRoute ? (
+            <div className="max-w-xl w-full mx-auto px-3 sm:px-6">
+              <Suspense fallback={loadingFallback}>
+                <AdminLoginPage
+                  onAdminLoginSuccess={handleAdminLoginSuccess}
+                  onNavigateHome={() => navigateTo('/')}
                 />
+              </Suspense>
+            </div>
+          ) : isAdminRoute ? (
+            <div className="max-w-7xl w-full mx-auto px-2.5 sm:px-4 md:px-6">
+              {sessionBootstrapping || !session.isLoggedIn || !session.isAdmin ? (
+                loadingFallback
               ) : (
-                <CaptiveAuthCard
-                  onLoginSuccess={handleLoginSuccess}
-                />
+                <Suspense fallback={loadingFallback}>
+                  <AdminDashboard session={session} onLogout={handleLogout} />
+                </Suspense>
               )}
             </div>
-          </div>
+          ) : (
+            <div
+              className={`${
+                session.isLoggedIn && !session.isAdmin ? 'max-w-6xl' : 'max-w-xl'
+              } w-full mx-auto px-2.5 sm:px-4 md:px-6 transition-all`}
+            >
+              <div id="portal">
+                {session.isLoggedIn && !session.isAdmin ? (
+                  <StudentDashboard
+                    session={session}
+                    onLogout={handleLogout}
+                    onUpdateSession={setSession}
+                    showToast={showToast}
+                    initialTab={dashboardTab}
+                  />
+                ) : (
+                  <CaptiveAuthCard onLoginSuccess={handleLoginSuccess} />
+                )}
+              </div>
+            </div>
+          )}
         </section>
       </main>
 

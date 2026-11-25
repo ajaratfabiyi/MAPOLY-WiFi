@@ -17,7 +17,11 @@ export interface LinkedDevice {
 }
 
 export interface UserSession {
+  id?: number;
   isLoggedIn: boolean;
+  isAdmin?: boolean;
+  mustChangePassword?: boolean;
+  fullName?: string;
   userType: 'student' | 'lecturer' | 'guest' | 'gated';
   matricNo: string;
   email?: string;

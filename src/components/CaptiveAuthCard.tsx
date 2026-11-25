@@ -33,7 +33,7 @@ import {
 } from '../utils/deviceInfo';
 import { DeviceMacModal } from './DeviceMacModal';
 import { BrandLogo } from './BrandLogo';
-import { apiGetMe, apiLogin, apiRegister, mapMeToSession } from '../lib/api';
+import { apiGetMe, apiLogin, apiLogout, apiRegister, mapMeToSession } from '../lib/api';
 
 interface CaptiveAuthCardProps {
   onLoginSuccess: (
@@ -127,15 +127,21 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
         deviceName: deviceInfo.deviceName || null,
       });
 
+      setAuthStatusMessage('Loading your account & device status...');
+      const me = await apiGetMe();
+
+      if (me.is_admin) {
+        await apiLogout().catch(() => {});
+        setErrorMessage('Admins sign in at /login/admin');
+        return;
+      }
+
       // If router gateway login URL and one-time RADIUS token are available for an active plan, hand off to MikroTik
       if (data.has_active_plan && data.token && deviceInfo.linkLogin) {
         redirectToMikrotik(data.username || email, data.token);
         return;
       }
 
-      // Otherwise fetch full profile + devices from /api/me and open the dashboard
-      setAuthStatusMessage('Loading your account & device status...');
-      const me = await apiGetMe();
       const session = mapMeToSession(me, deviceInfo);
       const needsPlan = !data.has_active_plan && session.userType !== 'gated';
       onLoginSuccess(session, needsPlan ? 'buy-plan' : 'overview');
@@ -384,6 +390,13 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
       {/* Main Body Forms */}
       <div className="p-4 sm:p-6 md:p-8">
+        {/* Temporary UA diagnostic (Step 1) */}
+        {typeof navigator !== 'undefined' && (
+          <p className="mb-4 text-[11px] font-mono text-[#666666] break-all">
+            UA: {navigator.userAgent}
+          </p>
+        )}
+
         {/* Error message alert */}
         {errorMessage && (
           <div className="mb-5 p-3.5 bg-[#F2F2F2] border-2 border-[#3D1152] rounded-xl flex items-start gap-3 text-[#222222] text-xs sm:text-sm font-semibold animate-in fade-in duration-150 shadow-xs">
