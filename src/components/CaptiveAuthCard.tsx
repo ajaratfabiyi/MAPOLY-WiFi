@@ -116,7 +116,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
       `&password=${encodeURIComponent(token)}${dst}`;
   };
 
-  // Real login against https://eduwifi.name.ng:8443/api/login
+  // Real login against https://eduwifi.name.ng/api/login
   const handleApiLogin = async (email: string, password: string) => {
     try {
       const data = await apiLogin({
@@ -191,7 +191,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
     handleApiLogin(identifier, loginPassword);
   };
 
-  // Real registration against https://eduwifi.name.ng:8443/api/auth/register
+  // Real registration against https://eduwifi.name.ng/api/auth/register
   const handleApiRegister = async (
     userType: 'student' | 'lecturer' | 'guest' | 'gated',
     email: string,

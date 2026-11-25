@@ -1,7 +1,7 @@
 import { LinkedDevice, UserSession } from '../types';
 import { CapturedDeviceInfo } from '../utils/deviceInfo';
 
-export const BACKEND_BASE_URL = 'https://eduwifi.name.ng:8443';
+export const BACKEND_BASE_URL = 'https://eduwifi.name.ng';
 export const BACKEND_DOCS_URL = `${BACKEND_BASE_URL}/docs`;
 
 export function getApiBaseUrl(): string {
