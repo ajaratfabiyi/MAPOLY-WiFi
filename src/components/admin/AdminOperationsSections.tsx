@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   BarChart3,
   CheckCircle2,
   Coins,
@@ -10,13 +11,16 @@ import {
   FileText,
   KeyRound,
   Layers,
+  LayoutDashboard,
   Loader2,
   Lock,
   Megaphone,
   Radio,
   RefreshCw,
   ShieldBan,
+  ShieldPlus,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   AdminAnnouncementItem,
@@ -28,12 +32,15 @@ import {
   AdminPlanItem,
   AdminPointsSummary,
   AdminReportsSummary,
+  AdminUserCountsResponse,
+  apiAdminCreateAdmin,
   apiAdminCreateAnnouncement,
   apiAdminCreateBlock,
   apiAdminDeleteBlock,
   apiAdminGetOnlineNetwork,
   apiAdminGetPointsSummary,
   apiAdminGetReportsSummary,
+  apiAdminGetUserCounts,
   apiAdminListAnnouncements,
   apiAdminListAudit,
   apiAdminListBlocks,
@@ -42,9 +49,10 @@ import {
   apiAdminListPlans,
   apiAdminPatchPlan,
   apiAdminRefundPayment,
+  apiAdminResetDatabase,
   apiAdminToggleAnnouncement,
 } from '../../lib/adminApi';
-import { apiUpdateMyPassword } from '../../lib/api';
+import { ApiError, apiUpdateMyPassword } from '../../lib/api';
 
 function formatDateTime(value?: string | null): string {
   if (!value) return '—';
@@ -58,6 +66,374 @@ function formatDateTime(value?: string | null): string {
     minute: '2-digit',
   });
 }
+
+// ============================================================================
+// ADMIN DASHBOARD: USER COUNTS
+// ============================================================================
+export const AdminOverviewCountsSection: React.FC<{ refreshTrigger?: number }> = ({
+  refreshTrigger = 0,
+}) => {
+  const [counts, setCounts] = useState<AdminUserCountsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadCounts = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await apiAdminGetUserCounts();
+      setCounts(data);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        setError('Admins only.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Unable to load user counts.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCounts();
+  }, [loadCounts, refreshTrigger]);
+
+  return (
+    <div className="space-y-6 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold font-display text-[#1B2A4A] flex items-center gap-2">
+            <LayoutDashboard className="w-5 h-5 text-[#3D1152]" />
+            Dashboard
+          </h2>
+          <p className="text-xs text-[#555555]">
+            Live user counts across account statuses, types, and paid access.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={loadCounts}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#3D1152] hover:bg-[#1B2A4A] text-white font-bold text-xs rounded-xl whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          Refresh
+        </button>
+      </div>
+
+      {error && (
+        <div className="p-3 bg-[#F2F2F2] border-2 border-[#1B2A4A] rounded-xl text-xs text-[#222222] flex items-center gap-2 font-semibold">
+          <AlertCircle className="w-4 h-4 text-[#1B2A4A] shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="space-y-5 animate-pulse">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-24 bg-white border border-[#D4D4D4] rounded-xl p-4">
+                <div className="h-3 w-20 bg-[#E5E5E5] rounded" />
+                <div className="h-7 w-16 bg-[#E5E5E5] rounded mt-3" />
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-24 bg-white border border-[#D4D4D4] rounded-xl p-4">
+                <div className="h-3 w-20 bg-[#E5E5E5] rounded" />
+                <div className="h-7 w-16 bg-[#E5E5E5] rounded mt-3" />
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            {[0, 1].map((i) => (
+              <div key={i} className="h-24 bg-white border border-[#D4D4D4] rounded-xl p-4">
+                <div className="h-3 w-20 bg-[#E5E5E5] rounded" />
+                <div className="h-7 w-16 bg-[#E5E5E5] rounded mt-3" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : counts ? (
+        <div className="space-y-6">
+          {/* Top row: Total users, Active, Disabled, Admins */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="bg-[#3D1152] text-white border border-[#2C0B3C] rounded-xl p-4 sm:p-5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-white/80">
+                Total users
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold font-display tabular-nums mt-1.5">
+                {counts.total.toLocaleString()}
+              </p>
+            </div>
+            <div className="bg-white border border-[#D4D4D4] rounded-xl p-4 sm:p-5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#555555]">
+                Active
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold font-display text-[#16A34A] tabular-nums mt-1.5">
+                {counts.active.toLocaleString()}
+              </p>
+            </div>
+            <div className="bg-white border border-[#D4D4D4] rounded-xl p-4 sm:p-5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#555555]">
+                Disabled
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold font-display text-[#DC2626] tabular-nums mt-1.5">
+                {counts.disabled.toLocaleString()}
+              </p>
+            </div>
+            <div className="bg-white border border-[#D4D4D4] rounded-xl p-4 sm:p-5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#555555]">
+                Admins
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold font-display text-[#1B2A4A] tabular-nums mt-1.5">
+                {counts.admins.toLocaleString()}
+              </p>
+            </div>
+          </div>
+
+          {/* Second row: By user type */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#1B2A4A]">
+              By user type
+            </h3>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="bg-white border border-[#D4D4D4] rounded-xl p-4 sm:p-5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#555555]">
+                  Students
+                </p>
+                <p className="text-2xl font-bold font-display text-[#1B2A4A] tabular-nums mt-1">
+                  {counts.by_type.student.toLocaleString()}
+                </p>
+              </div>
+              <div className="bg-white border border-[#D4D4D4] rounded-xl p-4 sm:p-5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#555555]">
+                  Lecturers
+                </p>
+                <p className="text-2xl font-bold font-display text-[#1B2A4A] tabular-nums mt-1">
+                  {counts.by_type.lecturer.toLocaleString()}
+                </p>
+              </div>
+              <div className="bg-white border border-[#D4D4D4] rounded-xl p-4 sm:p-5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#555555]">
+                  Guests
+                </p>
+                <p className="text-2xl font-bold font-display text-[#1B2A4A] tabular-nums mt-1">
+                  {counts.by_type.guest.toLocaleString()}
+                </p>
+              </div>
+              <div className="bg-white border border-[#D4D4D4] rounded-xl p-4 sm:p-5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#555555]">
+                  Gated
+                </p>
+                <p className="text-2xl font-bold font-display text-[#3D1152] tabular-nums mt-1">
+                  {counts.by_type.gated.toLocaleString()}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Third row: Paid and Free counts */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+            <div className="bg-white border border-[#D4D4D4] rounded-xl p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#555555]">
+                  Paid
+                </p>
+                <p className="text-2xl font-bold font-display text-[#3D1152] tabular-nums mt-1">
+                  {counts.paid.toLocaleString()}
+                </p>
+              </div>
+              <span className="px-2.5 py-1 bg-[#F0A030] text-[#222222] text-[11px] font-bold rounded-lg">
+                Paid access
+              </span>
+            </div>
+            <div className="bg-white border border-[#D4D4D4] rounded-xl p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#555555]">
+                  Free
+                </p>
+                <p className="text-2xl font-bold font-display text-[#1B2A4A] tabular-nums mt-1">
+                  {counts.free.toLocaleString()}
+                </p>
+              </div>
+              <span className="px-2.5 py-1 bg-[#F2F2F2] text-[#1B2A4A] text-[11px] font-bold rounded-lg border border-[#D4D4D4]">
+                Free / unpaid
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+// ============================================================================
+// CREATE ADMIN (Admins page)
+// ============================================================================
+export const AdminAdminsSection: React.FC<{ isAdmin?: boolean }> = ({
+  isAdmin = false,
+}) => {
+  const [email, setEmail] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [temporaryPassword, setTemporaryPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  if (!isAdmin) {
+    return (
+      <div className="p-4 bg-[#F2F2F2] border-2 border-[#1B2A4A] rounded-xl text-xs text-[#222222] flex items-center gap-2 font-semibold">
+        <AlertCircle className="w-4 h-4 text-[#1B2A4A] shrink-0" />
+        <span>Admins only.</span>
+      </div>
+    );
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    const trimmedEmail = email.trim();
+    const trimmedName = fullName.trim();
+
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    if (trimmedName.length < 2 || trimmedName.length > 100) {
+      setError('Full name must be between 2 and 100 characters.');
+      return;
+    }
+    if (temporaryPassword.length < 8 || temporaryPassword.length > 256) {
+      setError('Temporary password must be between 8 and 256 characters.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await apiAdminCreateAdmin({
+        email: trimmedEmail,
+        full_name: trimmedName,
+        temporary_password: temporaryPassword,
+      });
+      setEmail('');
+      setFullName('');
+      setTemporaryPassword('');
+      setShowPassword(false);
+      setSuccess('Admin created. They must change the password at first sign-in.');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        setError('Admins only.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Unable to create admin account.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5 min-w-0 max-w-xl">
+      <div>
+        <h2 className="text-xl font-bold font-display text-[#1B2A4A] flex items-center gap-2">
+          <ShieldPlus className="w-5 h-5 text-[#3D1152]" />
+          Create admin
+        </h2>
+        <p className="text-xs text-[#555555]">
+          Add a new administrator account. They will be required to choose a new password on their
+          first sign-in.
+        </p>
+      </div>
+
+      {error && (
+        <div className="p-3 bg-[#F2F2F2] border-2 border-[#1B2A4A] rounded-xl text-xs text-[#222222] flex items-center gap-2 font-semibold">
+          <AlertCircle className="w-4 h-4 text-[#1B2A4A] shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+      {success && (
+        <div className="p-3 bg-[#F2F2F2] border border-[#3D1152] rounded-xl text-xs text-[#222222] flex items-center gap-2 font-semibold">
+          <CheckCircle2 className="w-4 h-4 text-[#3D1152] shrink-0" />
+          <span>{success}</span>
+        </div>
+      )}
+
+      <form
+        onSubmit={handleSubmit}
+        className="bg-white border border-[#D4D4D4] rounded-xl p-5 space-y-4"
+      >
+        <div>
+          <label className="block text-xs font-bold uppercase text-[#1B2A4A] mb-1">
+            Email *
+          </label>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="newadmin@mapoly.edu.ng"
+            className="w-full px-3 py-2 bg-white border border-[#CCCCCC] rounded-xl text-sm text-[#222222]"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold uppercase text-[#1B2A4A] mb-1">
+            Full Name (2–100 characters) *
+          </label>
+          <input
+            type="text"
+            required
+            minLength={2}
+            maxLength={100}
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="Administrator Full Name"
+            className="w-full px-3 py-2 bg-white border border-[#CCCCCC] rounded-xl text-sm text-[#222222]"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold uppercase text-[#1B2A4A] mb-1">
+            Temporary Password (8–256 characters) *
+          </label>
+          <div className="relative">
+            <Lock className="w-4 h-4 text-[#777777] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type={showPassword ? 'text' : 'password'}
+              required
+              minLength={8}
+              maxLength={256}
+              value={temporaryPassword}
+              onChange={(e) => setTemporaryPassword(e.target.value)}
+              placeholder="Minimum 8 characters"
+              className="w-full pl-9 pr-10 py-2 bg-white border border-[#CCCCCC] rounded-xl text-sm text-[#222222]"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#777777] cursor-pointer"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="px-4 py-2.5 bg-[#3D1152] hover:bg-[#1B2A4A] text-white font-bold text-xs rounded-xl cursor-pointer disabled:opacity-50"
+        >
+          {submitting ? 'Creating admin...' : 'Create admin'}
+        </button>
+      </form>
+    </div>
+  );
+};
 
 // ============================================================================
 // d) LIVE NETWORK
@@ -1446,9 +1822,11 @@ export const AdminAuditSection: React.FC = () => {
 };
 
 // ============================================================================
-// ADMIN SETTINGS (Change password via POST /api/me/password)
+// ADMIN SETTINGS (Change password + Danger zone Reset database)
 // ============================================================================
-export const AdminSettingsSection: React.FC = () => {
+export const AdminSettingsSection: React.FC<{ onDatabaseReset?: () => void }> = ({
+  onDatabaseReset,
+}) => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -1457,6 +1835,13 @@ export const AdminSettingsSection: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  // Danger zone: Reset database state
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetConfirmText, setResetConfirmText] = useState('');
+  const [resettingDb, setResettingDb] = useState(false);
+  const [resetModalError, setResetModalError] = useState<string | null>(null);
+  const [resetSuccessMessage, setResetSuccessMessage] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1497,106 +1882,237 @@ export const AdminSettingsSection: React.FC = () => {
     }
   };
 
+  const handleOpenResetModal = () => {
+    setResetConfirmText('');
+    setResetModalError(null);
+    setResetModalOpen(true);
+  };
+
+  const handleConfirmResetDatabase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (resetConfirmText !== 'RESET') return;
+
+    setResettingDb(true);
+    setResetModalError(null);
+    setResetSuccessMessage(null);
+    try {
+      const res = await apiAdminResetDatabase();
+      setResetModalOpen(false);
+      setResetConfirmText('');
+      setResetSuccessMessage(`Reset done. ${res.accounts_deleted} accounts deleted.`);
+      onDatabaseReset?.();
+    } catch (err) {
+      setResetModalError(
+        err instanceof Error ? err.message : 'Unable to reset database.'
+      );
+    } finally {
+      setResettingDb(false);
+    }
+  };
+
   return (
-    <div className="space-y-5 min-w-0 max-w-xl">
-      <div>
-        <h2 className="text-xl font-bold font-display text-[#1B2A4A] flex items-center gap-2">
-          <KeyRound className="w-5 h-5 text-[#3D1152]" />
-          Change Password
-        </h2>
-        <p className="text-xs text-[#555555]">
-          Update your admin account password (minimum 8 characters).
-        </p>
+    <div className="space-y-8 min-w-0 max-w-2xl">
+      <div className="space-y-5">
+        <div>
+          <h2 className="text-xl font-bold font-display text-[#1B2A4A] flex items-center gap-2">
+            <KeyRound className="w-5 h-5 text-[#3D1152]" />
+            Settings
+          </h2>
+          <p className="text-xs text-[#555555]">
+            Update your admin account password (minimum 8 characters).
+          </p>
+        </div>
+
+        {error && (
+          <div className="p-3 bg-[#F2F2F2] border-2 border-[#1B2A4A] rounded-xl text-xs text-[#222222] flex items-center gap-2 font-semibold">
+            <AlertCircle className="w-4 h-4 text-[#1B2A4A] shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+        {success && (
+          <div className="p-3 bg-[#F2F2F2] border border-[#3D1152] rounded-xl text-xs text-[#222222] flex items-center gap-2 font-semibold">
+            <CheckCircle2 className="w-4 h-4 text-[#3D1152] shrink-0" />
+            <span>{success}</span>
+          </div>
+        )}
+
+        <form
+          onSubmit={handleSubmit}
+          className="bg-white border border-[#D4D4D4] rounded-xl p-5 space-y-4"
+        >
+          <div>
+            <label className="block text-xs font-bold uppercase text-[#1B2A4A] mb-1">
+              Current Password
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-[#777777] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type={showCurrent ? 'text' : 'password'}
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="w-full pl-9 pr-10 py-2 bg-white border border-[#CCCCCC] rounded-xl text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrent((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#777777] cursor-pointer"
+              >
+                {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase text-[#1B2A4A] mb-1">
+              New Password (8+ characters)
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-[#777777] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type={showNew ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full pl-9 pr-10 py-2 bg-white border border-[#CCCCCC] rounded-xl text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNew((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#777777] cursor-pointer"
+              >
+                {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase text-[#1B2A4A] mb-1">
+              Confirm New Password
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-[#777777] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type={showNew ? 'text' : 'password'}
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 bg-white border border-[#CCCCCC] rounded-xl text-sm"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-4 py-2.5 bg-[#F0A030] hover:bg-[#3D1152] text-[#222222] hover:text-white font-bold text-xs rounded-xl cursor-pointer disabled:opacity-50"
+          >
+            {saving ? 'Updating...' : 'Change password'}
+          </button>
+        </form>
       </div>
 
-      {error && (
-        <div className="p-3 bg-[#F2F2F2] border-2 border-[#1B2A4A] rounded-xl text-xs text-[#222222] flex items-center gap-2 font-semibold">
-          <AlertCircle className="w-4 h-4 text-[#1B2A4A] shrink-0" />
-          <span>{error}</span>
+      {/* Red Danger Zone: Reset Database */}
+      <div className="p-5 bg-red-50 border border-red-200 rounded-xl space-y-4">
+        <div className="flex items-start gap-2.5">
+          <AlertTriangle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
+          <div className="space-y-1.5">
+            <h3 className="text-sm font-bold text-red-800">Danger zone</h3>
+            <p className="text-xs text-red-700 leading-relaxed">
+              This deletes every account except admin accounts, along with their devices, points, sessions and RADIUS records. Plans, announcements, blocked devices and the audit log are kept. Payment records are kept but unlinked. This cannot be undone.
+            </p>
+          </div>
+        </div>
+
+        {resetSuccessMessage && (
+          <div className="p-3 bg-white border border-[#3D1152] rounded-xl text-xs text-[#222222] flex items-center gap-2 font-semibold">
+            <CheckCircle2 className="w-4 h-4 text-[#3D1152] shrink-0" />
+            <span>{resetSuccessMessage}</span>
+          </div>
+        )}
+
+        <div>
+          <button
+            type="button"
+            onClick={handleOpenResetModal}
+            className="px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl cursor-pointer"
+          >
+            Reset database
+          </button>
+        </div>
+      </div>
+
+      {/* Reset Database Confirmation Dialog */}
+      {resetModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reset-db-dialog-title"
+            className="w-full max-w-md bg-white border border-red-200 rounded-2xl shadow-xl overflow-hidden"
+          >
+            <div className="bg-red-600 text-white px-5 py-4 flex items-center justify-between gap-3">
+              <h3 id="reset-db-dialog-title" className="text-sm font-bold">
+                Reset database
+              </h3>
+              <button
+                type="button"
+                onClick={() => setResetModalOpen(false)}
+                className="p-1 text-white/85 hover:text-white cursor-pointer"
+                aria-label="Close dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmResetDatabase} className="p-5 space-y-4">
+              <p className="text-xs sm:text-sm text-[#222222] leading-relaxed">
+                This deletes every account except admin accounts, along with their devices, points, sessions and RADIUS records. Plans, announcements, blocked devices and the audit log are kept. Payment records are kept but unlinked. This cannot be undone.
+              </p>
+
+              {resetModalError && (
+                <div className="p-3 bg-red-50 border border-red-300 rounded-xl text-xs text-red-800 flex items-start gap-2 font-semibold">
+                  <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+                  <span>{resetModalError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-[#1B2A4A] mb-1.5">
+                  Type <span className="font-mono text-red-700">RESET</span> to confirm
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={resetConfirmText}
+                  onChange={(e) => setResetConfirmText(e.target.value)}
+                  placeholder="RESET"
+                  className="w-full px-3 py-2 bg-white border border-[#CCCCCC] rounded-xl text-sm font-mono text-[#222222] focus:outline-none focus:ring-2 focus:ring-red-600"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setResetModalOpen(false)}
+                  disabled={resettingDb}
+                  className="px-4 py-2 bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#222222] font-semibold text-xs rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={resettingDb || resetConfirmText !== 'RESET'}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {resettingDb ? 'Resetting...' : 'Reset'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
-      {success && (
-        <div className="p-3 bg-[#F2F2F2] border border-[#3D1152] rounded-xl text-xs text-[#222222] flex items-center gap-2 font-semibold">
-          <CheckCircle2 className="w-4 h-4 text-[#3D1152] shrink-0" />
-          <span>{success}</span>
-        </div>
-      )}
-
-      <form
-        onSubmit={handleSubmit}
-        className="bg-white border border-[#D4D4D4] rounded-xl p-5 space-y-4"
-      >
-        <div>
-          <label className="block text-xs font-bold uppercase text-[#1B2A4A] mb-1">
-            Current Password
-          </label>
-          <div className="relative">
-            <Lock className="w-4 h-4 text-[#777777] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type={showCurrent ? 'text' : 'password'}
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full pl-9 pr-10 py-2 bg-white border border-[#CCCCCC] rounded-xl text-sm"
-            />
-            <button
-              type="button"
-              onClick={() => setShowCurrent((v) => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#777777] cursor-pointer"
-            >
-              {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-bold uppercase text-[#1B2A4A] mb-1">
-            New Password (8+ characters)
-          </label>
-          <div className="relative">
-            <Lock className="w-4 h-4 text-[#777777] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type={showNew ? 'text' : 'password'}
-              required
-              minLength={8}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full pl-9 pr-10 py-2 bg-white border border-[#CCCCCC] rounded-xl text-sm"
-            />
-            <button
-              type="button"
-              onClick={() => setShowNew((v) => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#777777] cursor-pointer"
-            >
-              {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-bold uppercase text-[#1B2A4A] mb-1">
-            Confirm New Password
-          </label>
-          <div className="relative">
-            <Lock className="w-4 h-4 text-[#777777] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type={showNew ? 'text' : 'password'}
-              required
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-white border border-[#CCCCCC] rounded-xl text-sm"
-            />
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={saving}
-          className="px-4 py-2.5 bg-[#F0A030] hover:bg-[#3D1152] text-[#222222] hover:text-white font-bold text-xs rounded-xl cursor-pointer disabled:opacity-50"
-        >
-          {saving ? 'Updating...' : 'Change password'}
-        </button>
-      </form>
     </div>
   );
 };

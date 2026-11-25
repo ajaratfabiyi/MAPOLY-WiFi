@@ -45,19 +45,23 @@ import { BrandLogo } from './BrandLogo';
 import {
   apiAddDevice,
   apiDeleteDevice,
+  ApiError,
   apiGetMe,
+  apiGetMyPayments,
   apiListPlans,
   apiUpdateDevice,
   apiUpdateMe,
   apiUpdateMyPassword,
   mapMeToSession,
   PlanOut,
+  StudentPaymentItem,
 } from '../lib/api';
 import { getCapturedDeviceInfo } from '../utils/deviceInfo';
 
 interface StudentDashboardProps {
   session: UserSession;
   onLogout: () => void;
+  onSessionExpired?: () => void;
   onUpdateSession: (updated: UserSession) => void;
   showToast: (msg: string) => void;
   initialTab?: 'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings';
@@ -66,6 +70,7 @@ interface StudentDashboardProps {
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   session,
   onLogout,
+  onSessionExpired,
   onUpdateSession,
   showToast,
   initialTab = 'overview',
@@ -233,7 +238,104 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     const me = await apiGetMe();
     const updated = mapMeToSession(me, getCapturedDeviceInfo());
     onUpdateSession(updated);
+    fetchPaymentHistory();
     return updated;
+  };
+
+  // Payment history state (GET /api/me/payments?limit=50)
+  const [paymentHistory, setPaymentHistory] = useState<StudentPaymentItem[]>([]);
+  const [isLoadingPayments, setIsLoadingPayments] = useState(true);
+  const [paymentsError, setPaymentsError] = useState<string | null>(null);
+
+  const fetchPaymentHistory = async () => {
+    setIsLoadingPayments(true);
+    setPaymentsError(null);
+    try {
+      const items = await apiGetMyPayments(50);
+      setPaymentHistory(items);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        if (onSessionExpired) {
+          onSessionExpired();
+        } else {
+          onLogout();
+        }
+        return;
+      }
+      setPaymentsError(
+        err instanceof Error ? err.message : 'Unable to load payment history.'
+      );
+    } finally {
+      setIsLoadingPayments(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    setIsLoadingPayments(true);
+    setPaymentsError(null);
+
+    apiGetMyPayments(50)
+      .then((items) => {
+        if (active) setPaymentHistory(items);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 401) {
+          if (onSessionExpired) {
+            onSessionExpired();
+          } else {
+            onLogout();
+          }
+          return;
+        }
+        setPaymentsError(
+          err instanceof Error ? err.message : 'Unable to load payment history.'
+        );
+      })
+      .finally(() => {
+        if (active) setIsLoadingPayments(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const formatPaymentMethod = (method: string | null): string => {
+    switch ((method || '').toLowerCase()) {
+      case 'card':
+        return 'Card';
+      case 'transfer':
+        return 'Bank transfer';
+      case 'ussd':
+        return 'USSD';
+      case 'voucher':
+        return 'Voucher';
+      case 'points':
+        return 'Points';
+      case 'admin':
+        return 'Granted by admin';
+      default:
+        return '—';
+    }
+  };
+
+  const formatPaymentDate = (iso?: string | null): string => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    const datePart = d.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+    const timePart = d.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+    return `${datePart}, ${timePart}`;
   };
 
   // Settings: Password Update Form State
@@ -1081,6 +1183,156 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   </span>
                 </div>
               </div>
+            </div>
+
+            {/* Payment History Card */}
+            <div className="border border-[#D4D4D4] rounded-2xl p-4 sm:p-5 bg-white text-[#222222] space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-[#3D1152]" />
+                  <h4 className="text-sm font-bold text-[#1B2A4A]">Payment history</h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchPaymentHistory}
+                  disabled={isLoadingPayments}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#3D1152] hover:text-[#1B2A4A] cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingPayments ? 'animate-spin' : ''}`} />
+                  Refresh
+                </button>
+              </div>
+
+              {paymentsError && (
+                <div className="p-3 bg-[#F2F2F2] border-2 border-[#1B2A4A] rounded-xl text-xs text-[#222222] flex items-center gap-2 font-semibold">
+                  <AlertCircle className="w-4 h-4 text-[#1B2A4A] shrink-0" />
+                  <span>{paymentsError}</span>
+                </div>
+              )}
+
+              {isLoadingPayments ? (
+                <div className="space-y-2.5 animate-pulse">
+                  <div className="h-12 bg-[#F2F2F2] rounded-xl" />
+                  <div className="h-12 bg-[#F2F2F2] rounded-xl" />
+                </div>
+              ) : paymentHistory.length === 0 ? (
+                <div className="py-6 text-center text-xs text-[#555555] bg-[#F2F2F2]/60 rounded-xl border border-[#E5E5E5]">
+                  No payments yet.
+                </div>
+              ) : (
+                <>
+                  {/* Phone Layout (no horizontal scroll) */}
+                  <div className="sm:hidden space-y-2.5">
+                    {paymentHistory.map((p) => {
+                      const st = p.status.toLowerCase();
+                      const statusStyle =
+                        st === 'success'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : st === 'failed'
+                            ? 'bg-red-100 text-red-800'
+                            : 'bg-amber-100 text-amber-800';
+                      return (
+                        <div
+                          key={p.reference}
+                          className="p-3.5 bg-[#F2F2F2]/70 border border-[#D4D4D4] rounded-xl space-y-2 text-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-bold text-[#1B2A4A] truncate">{p.plan_title}</p>
+                              <p className="text-[11px] text-[#555555]">
+                                {formatPaymentDate(p.paid_at || p.created_at)}
+                              </p>
+                            </div>
+                            <span className="font-mono tabular-nums font-extrabold text-sm text-[#1B2A4A] shrink-0">
+                              ₦{p.amount_naira.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E0E0E0]">
+                            <span className="text-[11px] font-medium text-[#222222]">
+                              {formatPaymentMethod(p.method)}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize ${statusStyle}`}
+                              >
+                                {st}
+                              </span>
+                              {p.refunded_at && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#3D1152] text-white">
+                                  Refunded
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-[10px] font-mono text-[#555555] truncate">
+                            Ref: {p.reference}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Tablet / Desktop Table */}
+                  <div className="hidden sm:block w-full overflow-x-auto border border-[#E5E5E5] rounded-xl">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-[#F2F2F2] border-b border-[#D4D4D4] text-[#1B2A4A] font-bold">
+                          <th className="py-2.5 px-3">Date</th>
+                          <th className="py-2.5 px-3">Plan</th>
+                          <th className="py-2.5 px-3">Method</th>
+                          <th className="py-2.5 px-3">Reference</th>
+                          <th className="py-2.5 px-3 text-right">Amount</th>
+                          <th className="py-2.5 px-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E5E5E5]">
+                        {paymentHistory.map((p) => {
+                          const st = p.status.toLowerCase();
+                          const statusStyle =
+                            st === 'success'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : st === 'failed'
+                                ? 'bg-red-100 text-red-800'
+                                : 'bg-amber-100 text-amber-800';
+                          return (
+                            <tr key={p.reference}>
+                              <td className="py-2.5 px-3 text-[#555555] whitespace-nowrap">
+                                {formatPaymentDate(p.paid_at || p.created_at)}
+                              </td>
+                              <td className="py-2.5 px-3 font-semibold text-[#1B2A4A]">
+                                {p.plan_title}
+                              </td>
+                              <td className="py-2.5 px-3 text-[#222222] whitespace-nowrap">
+                                {formatPaymentMethod(p.method)}
+                              </td>
+                              <td className="py-2.5 px-3 font-mono text-[11px] text-[#555555]">
+                                {p.reference}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-[#1B2A4A] whitespace-nowrap">
+                                ₦{p.amount_naira.toLocaleString()}
+                              </td>
+                              <td className="py-2.5 px-3 whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize ${statusStyle}`}
+                                  >
+                                    {st}
+                                  </span>
+                                  {p.refunded_at && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#3D1152] text-white">
+                                      Refunded
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}

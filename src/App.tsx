@@ -266,6 +266,12 @@ export default function App() {
     }
   };
 
+  const handleSessionExpired = () => {
+    setSession(defaultEmptySession);
+    setDashboardTab('overview');
+    showToast('Session expired. Please sign in again.');
+  };
+
   // Full-screen forced password change before any other page
   if (session.isLoggedIn && session.mustChangePassword) {
     return (
@@ -336,6 +342,7 @@ export default function App() {
                   <StudentDashboard
                     session={session}
                     onLogout={handleLogout}
+                    onSessionExpired={handleSessionExpired}
                     onUpdateSession={setSession}
                     showToast={showToast}
                     initialTab={dashboardTab}

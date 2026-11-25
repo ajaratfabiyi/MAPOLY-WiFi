@@ -121,6 +121,15 @@ export interface VerifyPaymentResponse {
   access_expires_at?: string | null;
 }
 
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 export function parseErrorDetail(data: any, fallback: string): string {
   if (!data) return fallback;
   if (typeof data.detail === 'string') return data.detail;
@@ -148,7 +157,7 @@ export async function apiRequest<T>(
 
   if (res.status === 204) {
     if (!res.ok) {
-      throw new Error(`Request failed (${res.status})`);
+      throw new ApiError(`Request failed (${res.status})`, res.status);
     }
     return undefined as T;
   }
@@ -164,7 +173,10 @@ export async function apiRequest<T>(
   }
 
   if (!res.ok) {
-    throw new Error(parseErrorDetail(data, `Request failed (${res.status})`));
+    throw new ApiError(
+      parseErrorDetail(data, `Request failed (${res.status})`),
+      res.status
+    );
   }
   return data as T;
 }
@@ -361,6 +373,40 @@ export async function apiRedeemPoints(
     throw new Error(parseErrorDetail(data, statusFallback));
   }
   return data as RedeemPointsResponse;
+}
+
+export interface StudentPaymentItem {
+  reference: string;
+  plan_title: string;
+  amount_naira: number;
+  status: string;
+  method: string | null;
+  paid_at: string | null;
+  created_at: string | null;
+  refunded_at: string | null;
+}
+
+export async function apiGetMyPayments(limit = 50): Promise<StudentPaymentItem[]> {
+  const data = await apiRequest<any>(`/api/me/payments?limit=${limit}`, {
+    method: 'GET',
+  });
+  const rows = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.items)
+      ? data.items
+      : Array.isArray(data?.payments)
+        ? data.payments
+        : [];
+  return rows.map((p: any) => ({
+    reference: String(p.reference || ''),
+    plan_title: String(p.plan_title || p.plan || 'WiFi Plan'),
+    amount_naira: Number(p.amount_naira ?? 0),
+    status: String(p.status || 'pending'),
+    method: p.method ?? null,
+    paid_at: p.paid_at ?? null,
+    created_at: p.created_at ?? null,
+    refunded_at: p.refunded_at ?? null,
+  }));
 }
 
 export interface RouterTokenResponse {

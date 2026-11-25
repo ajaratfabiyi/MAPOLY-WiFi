@@ -4,26 +4,31 @@ import {
   Coins,
   CreditCard,
   FileText,
-  KeyRound,
   Layers,
+  LayoutDashboard,
   LogOut,
   Megaphone,
   Menu,
   Radio,
+  Settings,
   ShieldBan,
+  ShieldPlus,
   UserCheck,
   Users,
   X,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { UserSession } from '../types';
+import { apiAdminGetUserCounts } from '../lib/adminApi';
 import { AdminUsersSection } from './admin/AdminUsersSection';
 import { AdminGatedSection } from './admin/AdminGatedSection';
 import {
+  AdminAdminsSection,
   AdminAnnouncementsSection,
   AdminAuditSection,
   AdminBlocksSection,
   AdminNetworkSection,
+  AdminOverviewCountsSection,
   AdminPaymentsSection,
   AdminPlansSection,
   AdminPointsSummarySection,
@@ -32,7 +37,9 @@ import {
 } from './admin/AdminOperationsSections';
 
 export type AdminSectionId =
+  | 'dashboard'
   | 'users'
+  | 'admins'
   | 'gated'
   | 'network'
   | 'blocks'
@@ -54,7 +61,9 @@ const NAV_ITEMS: Array<{
   label: string;
   icon: React.FC<{ className?: string }>;
 }> = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'users', label: 'Users', icon: Users },
+  { id: 'admins', label: 'Admins', icon: ShieldPlus },
   { id: 'gated', label: 'Gated accounts', icon: UserCheck },
   { id: 'network', label: 'Live network', icon: Radio },
   { id: 'blocks', label: 'Blocks', icon: ShieldBan },
@@ -64,15 +73,16 @@ const NAV_ITEMS: Array<{
   { id: 'announcements', label: 'Announcements', icon: Megaphone },
   { id: 'reports', label: 'Reports', icon: BarChart3 },
   { id: 'audit', label: 'Audit', icon: FileText },
-  { id: 'settings', label: 'Change password', icon: KeyRound },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   session,
   onLogout,
 }) => {
-  const [activeSection, setActiveSection] = useState<AdminSectionId>('users');
+  const [activeSection, setActiveSection] = useState<AdminSectionId>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [countsRefreshKey, setCountsRefreshKey] = useState(0);
 
   const selectSection = (id: AdminSectionId) => {
     setActiveSection(id);
@@ -80,7 +90,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const activeLabel =
-    NAV_ITEMS.find((item) => item.id === activeSection)?.label || 'Users';
+    NAV_ITEMS.find((item) => item.id === activeSection)?.label || 'Dashboard';
 
   return (
     <div className="w-full max-w-7xl mx-auto overflow-x-hidden">
@@ -189,11 +199,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </header>
 
           <div className="flex-1 min-w-0 p-4 sm:p-6">
+            {activeSection === 'dashboard' && (
+              <AdminOverviewCountsSection refreshTrigger={countsRefreshKey} />
+            )}
             {activeSection === 'users' && (
               <AdminUsersSection
                 currentAdminId={session.id}
                 currentAdminEmail={session.email}
               />
+            )}
+            {activeSection === 'admins' && (
+              <AdminAdminsSection isAdmin={Boolean(session.isAdmin)} />
             )}
             {activeSection === 'gated' && (
               <AdminGatedSection currentAdminId={session.id} />
@@ -208,7 +224,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {activeSection === 'announcements' && <AdminAnnouncementsSection />}
             {activeSection === 'reports' && <AdminReportsSection />}
             {activeSection === 'audit' && <AdminAuditSection />}
-            {activeSection === 'settings' && <AdminSettingsSection />}
+            {activeSection === 'settings' && (
+              <AdminSettingsSection
+                onDatabaseReset={() => {
+                  setCountsRefreshKey((k) => k + 1);
+                  apiAdminGetUserCounts().catch(() => {});
+                }}
+              />
+            )}
           </div>
         </div>
       </div>

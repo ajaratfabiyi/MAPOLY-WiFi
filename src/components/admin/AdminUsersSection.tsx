@@ -22,6 +22,7 @@ import {
   AdminUserPointsResponse,
   apiAdminAdjustUserPoints,
   apiAdminDeleteDevice,
+  apiAdminDeleteUser,
   apiAdminDisconnectDevice,
   apiAdminDisconnectUser,
   apiAdminGetUserDevices,
@@ -91,6 +92,16 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
   const [pointsDelta, setPointsDelta] = useState('');
   const [pointsReason, setPointsReason] = useState('');
 
+  // Danger zone: Delete account confirmation modal
+  const [accountDeletedMessage, setAccountDeletedMessage] = useState<string | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmEmail, setDeleteConfirmEmail] = useState('');
+  const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+
+  const isAdminAccount = (user: AdminUserItem): boolean =>
+    Boolean(user.is_admin || user.user_type.toLowerCase() === 'admin');
+
   const isOwnAccount = (user: AdminUserItem): boolean => {
     if (typeof currentAdminId === 'number' && user.id === currentAdminId) return true;
     if (
@@ -153,8 +164,12 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
 
   const handleSelectUser = (user: AdminUserItem) => {
     setSelectedUser(user);
+    setAccountDeletedMessage(null);
     setDetailError(null);
     setDetailSuccess(null);
+    setDeleteModalOpen(false);
+    setDeleteConfirmEmail('');
+    setDeleteModalError(null);
     setTempPassword('');
     setPointsDelta('');
     setPointsReason('');
@@ -384,6 +399,37 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
     }
   };
 
+  const handleOpenDeleteModal = () => {
+    setDeleteConfirmEmail('');
+    setDeleteModalError(null);
+    setDeleteModalOpen(true);
+  };
+
+  const handleConfirmDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedUser) return;
+    if (deleteConfirmEmail.trim().toLowerCase() !== selectedUser.email.toLowerCase()) {
+      return;
+    }
+
+    setDeletingAccount(true);
+    setDeleteModalError(null);
+    try {
+      await apiAdminDeleteUser(selectedUser.id, deleteConfirmEmail.trim());
+      setDeleteModalOpen(false);
+      setDeleteConfirmEmail('');
+      setSelectedUser(null);
+      setAccountDeletedMessage('Account deleted');
+      await loadUsers();
+    } catch (err) {
+      setDeleteModalError(
+        err instanceof Error ? err.message : 'Unable to delete account.'
+      );
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
   return (
     <div className="space-y-6 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -418,6 +464,13 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
         <div className="p-3 bg-[#F2F2F2] border-2 border-[#1B2A4A] rounded-xl text-xs text-[#222222] flex items-center gap-2 font-semibold">
           <AlertCircle className="w-4 h-4 text-[#1B2A4A] shrink-0" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {accountDeletedMessage && (
+        <div className="p-3 bg-[#F2F2F2] border border-[#3D1152] rounded-xl text-xs text-[#222222] flex items-center gap-2 font-semibold">
+          <CheckCircle2 className="w-4 h-4 text-[#3D1152] shrink-0" />
+          <span>{accountDeletedMessage}</span>
         </div>
       )}
 
@@ -906,6 +959,102 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                 </tbody>
               </table>
             </div>
+          </div>
+
+          {/* Red Danger Zone: Delete Account (hidden for admin accounts and own account) */}
+          {!isAdminAccount(selectedUser) && !isOwnAccount(selectedUser) && (
+            <div className="p-4 sm:p-5 bg-red-50 border border-red-200 rounded-xl space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-sm font-bold text-red-800">Danger zone</h4>
+                  <p className="text-xs text-red-700 mt-0.5">
+                    Permanently delete this user account and all linked devices, points history, and sessions.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenDeleteModal}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete account
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Delete Account Confirmation Dialog */}
+      {deleteModalOpen && selectedUser && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-account-dialog-title"
+            className="w-full max-w-md bg-white border border-red-200 rounded-2xl shadow-xl overflow-hidden"
+          >
+            <div className="bg-red-600 text-white px-5 py-4 flex items-center justify-between gap-3">
+              <h3 id="delete-account-dialog-title" className="text-sm font-bold">
+                Delete account
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDeleteModalOpen(false)}
+                className="p-1 text-white/85 hover:text-white cursor-pointer"
+                aria-label="Close dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmDeleteAccount} className="p-5 space-y-4">
+              <p className="text-xs sm:text-sm text-[#222222] leading-relaxed">
+                This permanently deletes the account, its devices, points history and sessions. Payment records are kept, but they no longer link to this account.
+              </p>
+
+              {deleteModalError && (
+                <div className="p-3 bg-red-50 border border-red-300 rounded-xl text-xs text-red-800 flex items-start gap-2 font-semibold">
+                  <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+                  <span>{deleteModalError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-[#1B2A4A] mb-1.5">
+                  Type <span className="font-mono text-red-700 select-all">{selectedUser.email}</span> to confirm
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={deleteConfirmEmail}
+                  onChange={(e) => setDeleteConfirmEmail(e.target.value)}
+                  placeholder={selectedUser.email}
+                  className="w-full px-3 py-2 bg-white border border-[#CCCCCC] rounded-xl text-sm text-[#222222] focus:outline-none focus:ring-2 focus:ring-red-600"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setDeleteModalOpen(false)}
+                  disabled={deletingAccount}
+                  className="px-4 py-2 bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#222222] font-semibold text-xs rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    deletingAccount ||
+                    deleteConfirmEmail.trim().toLowerCase() !== selectedUser.email.toLowerCase()
+                  }
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {deletingAccount ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

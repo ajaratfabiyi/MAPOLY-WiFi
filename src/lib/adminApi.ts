@@ -237,6 +237,72 @@ export function apiAdminResetUserPassword(
   });
 }
 
+export interface AdminUserCountsResponse {
+  total: number;
+  by_type: {
+    student: number;
+    lecturer: number;
+    guest: number;
+    gated: number;
+  };
+  active: number;
+  disabled: number;
+  admins: number;
+  paid: number;
+  free: number;
+}
+
+export async function apiAdminGetUserCounts(): Promise<AdminUserCountsResponse> {
+  const data = await apiRequest<any>('/api/admin/users/counts', {
+    method: 'GET',
+  });
+  return {
+    total: Number(data?.total ?? 0),
+    by_type: {
+      student: Number(data?.by_type?.student ?? 0),
+      lecturer: Number(data?.by_type?.lecturer ?? 0),
+      guest: Number(data?.by_type?.guest ?? 0),
+      gated: Number(data?.by_type?.gated ?? 0),
+    },
+    active: Number(data?.active ?? 0),
+    disabled: Number(data?.disabled ?? 0),
+    admins: Number(data?.admins ?? 0),
+    paid: Number(data?.paid ?? 0),
+    free: Number(data?.free ?? 0),
+  };
+}
+
+export function apiAdminCreateAdmin(payload: {
+  email: string;
+  full_name: string;
+  temporary_password: string;
+}): Promise<{ id?: number; email?: string; full_name?: string; message?: string }> {
+  return apiRequest('/api/admin/admins', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function apiAdminDeleteUser(
+  userId: number,
+  confirm_email: string
+): Promise<void> {
+  return apiRequest<void>(`/api/admin/users/${userId}/delete`, {
+    method: 'POST',
+    body: JSON.stringify({ confirm_email }),
+  });
+}
+
+export async function apiAdminResetDatabase(): Promise<{ accounts_deleted: number }> {
+  const data = await apiRequest<any>('/api/admin/database/reset', {
+    method: 'POST',
+    body: JSON.stringify({ confirm: 'RESET' }),
+  });
+  return {
+    accounts_deleted: Number(data?.accounts_deleted ?? 0),
+  };
+}
+
 export function apiAdminDisconnectUser(
   userId: number
 ): Promise<{ ok?: boolean; disconnected?: number; message?: string }> {
