@@ -77,7 +77,7 @@ export const ForcePasswordChange: React.FC<ForcePasswordChangeProps> = ({
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#F2F2F2] flex flex-col justify-center items-center px-3 py-8">
+    <div className="min-h-screen w-full bg-[#F2F2F2] flex flex-col justify-center items-center px-4 py-8">
       <div className="w-full max-w-md bg-white border border-[#D4D4D4] rounded-2xl shadow-lg overflow-hidden">
         <div className="bg-[#3D1152] text-white px-6 py-5 border-b-4 border-[#F0A030]">
           <div className="flex items-center justify-between gap-3">

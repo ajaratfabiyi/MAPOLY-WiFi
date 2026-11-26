@@ -25,7 +25,7 @@ export const AnnouncementBanner: React.FC = () => {
 
   return (
     <div className="w-full bg-[#3D1152] text-white border-b border-[#F0A030]/40">
-      <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 space-y-2">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 space-y-2">
         {visible.map((item) => (
           <div
             key={item.id}

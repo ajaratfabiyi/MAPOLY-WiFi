@@ -88,20 +88,18 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const hasEnoughPoints = canPayWithPoints && userPoints >= pointsCost;
   const pointsShortfall = canPayWithPoints ? Math.max(0, pointsCost - userPoints) : 0;
 
-  const activeBindingMac = targetDeviceMac || currentSession.macAddress || '';
-  const activeBindingDeviceName =
-    targetDeviceName || currentSession.deviceName || 'Primary Device';
-
   const resolvedDeviceId: number | null =
     typeof targetDeviceBackendId === 'number'
       ? targetDeviceBackendId
       : targetDeviceId && /^\d+$/.test(targetDeviceId)
         ? Number(targetDeviceId)
-        : currentSession.linkedDevices.find(
-            (d) =>
-              d.macAddress.toUpperCase() === activeBindingMac.toUpperCase() ||
-              d.isCurrentDevice
-          )?.backendId ?? null;
+        : null;
+
+  const hasChosenDevice = resolvedDeviceId !== null;
+  const activeBindingMac = hasChosenDevice ? targetDeviceMac || '' : '';
+  const activeBindingDeviceName = hasChosenDevice
+    ? targetDeviceName || 'Selected Device'
+    : 'No specific device (optional)';
 
   const verifyReference = async (reference: string) => {
     setErrorMessage(null);
@@ -202,7 +200,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     try {
       const init = await apiInitializePayment({
         plan_id: plan.id,
-        device_id: resolvedDeviceId,
+        ...(resolvedDeviceId !== null ? { device_id: resolvedDeviceId } : {}),
       });
 
       const initData = {
@@ -225,10 +223,6 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
   const handleRedeemWithPoints = async () => {
     if (!canPayWithPoints || !hasEnoughPoints) return;
-    if (resolvedDeviceId === null) {
-      setErrorMessage('No target device ID found. Please select a registered device and try again.');
-      return;
-    }
 
     setErrorMessage(null);
     setIsRedeemingPoints(true);
@@ -264,8 +258,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       setReceipt(newReceipt);
       onPaymentSuccess(newReceipt, updatedSession);
 
-      // Hand off the paid device to the router right away, same as after Paystack.
-      await handOffPaidDeviceToRouter(resolvedDeviceId, captured);
+      // Hand off the paid device to the router right away if a device was chosen.
+      if (resolvedDeviceId !== null) {
+        await handOffPaidDeviceToRouter(resolvedDeviceId, captured);
+      }
     } catch (err) {
       setErrorMessage(
         err instanceof Error
@@ -290,9 +286,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   };
 
   const showPointsHeader = paymentMode === 'points' && canPayWithPoints && !paymentInit;
+  const deviceCount = plan.deviceCount ?? 1;
+  const coversLabel = deviceCount === 1 ? 'Covers 1 device' : `Covers ${deviceCount} devices`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-brand-950/70 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-950/70 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
       <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto border border-brand-200 my-auto transition-all relative text-brand-950">
         {/* Modal Header */}
         <div
@@ -353,7 +351,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   : 'Payment Verified by Paystack'}
               </h3>
               <p className="text-xs text-brand-800 mt-1">
-                Your device MAC address is now activated on the MAPOLY WiFi gateway.
+                {hasChosenDevice
+                  ? 'Your selected device is now activated on the MAPOLY WiFi gateway.'
+                  : 'Your MAPOLY WiFi plan is now active on your account.'}
               </p>
             </div>
 
@@ -367,32 +367,36 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             )}
 
             <div className="bg-brand-50/50 border border-brand-200 rounded-xl p-5 space-y-3 text-xs">
-              <div className="flex items-center justify-between pb-2 border-b border-brand-200">
-                <span className="text-brand-800">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-brand-200">
+                <span className="text-brand-800 shrink-0">
                   {receipt.paymentMethod === 'points' ? 'Redemption Reference:' : 'Paystack Reference:'}
                 </span>
-                <span className="font-mono font-bold text-brand-950">{receipt.reference}</span>
+                <span className="font-mono font-bold text-brand-950 break-all text-right">{receipt.reference}</span>
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-brand-200">
-                <span className="text-brand-800">Subscribed Plan:</span>
-                <span className="font-semibold text-brand-950">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-brand-200">
+                <span className="text-brand-800 shrink-0">Subscribed Plan:</span>
+                <span className="font-semibold text-brand-950 text-right">
                   {receipt.planTitle} ({receipt.duration} Unlimited)
                 </span>
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-brand-200">
-                <span className="text-brand-800">Account Email:</span>
-                <span className="font-semibold text-brand-950">{currentSession.email}</span>
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-brand-200">
+                <span className="text-brand-800 shrink-0">Account Email:</span>
+                <span className="font-semibold text-brand-950 break-all text-right">{currentSession.email}</span>
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-brand-200">
-                <span className="text-brand-800">Bound Device:</span>
-                <span className="font-semibold text-brand-950">{activeBindingDeviceName}</span>
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-brand-200">
+                <span className="text-brand-800 shrink-0">Target Device:</span>
+                <span className="font-semibold text-brand-950 text-right">
+                  {hasChosenDevice ? activeBindingDeviceName : 'Account-wide plan'}
+                </span>
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-brand-200">
-                <span className="text-brand-800">Bound Hardware MAC:</span>
-                <span className="font-mono font-bold text-brand-900">{activeBindingMac}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-brand-800">
+              {activeBindingMac && (
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-brand-200">
+                  <span className="text-brand-800 shrink-0">Device Hardware MAC:</span>
+                  <span className="font-mono font-bold text-brand-900 break-all text-right">{activeBindingMac}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-brand-800 shrink-0">
                   {receipt.paymentMethod === 'points' ? 'Points Redeemed:' : 'Amount Paid:'}
                 </span>
                 <span className="font-bold text-[#3D1152] text-sm">
@@ -544,54 +548,61 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             )}
 
             {/* Plan Preview Banner */}
-            <div className="p-4 bg-brand-50/80 border border-brand-300 rounded-xl flex items-center justify-between gap-3">
-              <div>
-                <span className="text-[11px] uppercase tracking-wider font-bold text-brand-800 block">
-                  MAPOLY Subscription
-                </span>
-                <h4 className="text-base font-bold text-brand-950">{plan.title}</h4>
-                <p className="text-xs text-brand-800/80 font-mono">
-                  {plan.duration} · Unlimited High-Speed Campus Access
-                </p>
-              </div>
-              <div className="text-right shrink-0">
-                {paymentMode === 'points' && canPayWithPoints ? (
-                  <span className="text-xl sm:text-2xl font-extrabold font-display text-[#3D1152]">
-                    {pointsCost.toLocaleString()} pts
+            <div className="p-4 bg-brand-50/80 border border-brand-300 rounded-xl space-y-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[11px] uppercase tracking-wider font-bold text-brand-800 block">
+                    MAPOLY Subscription
                   </span>
-                ) : (
-                  <>
-                    <span className="text-2xl font-extrabold font-display text-brand-950 block">
-                      ₦{plan.priceNaira.toLocaleString()}
+                  <h4 className="text-base font-bold text-brand-950">{plan.title}</h4>
+                  <p className="text-xs text-brand-800/80 font-mono">
+                    {plan.duration} · {coversLabel}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  {paymentMode === 'points' && canPayWithPoints ? (
+                    <span className="text-xl sm:text-2xl font-extrabold font-display text-[#3D1152]">
+                      {pointsCost.toLocaleString()} pts
                     </span>
-                    <span className="text-[11px] font-bold text-[#3D1152]">
-                      Earn {plan.pointsAward.toLocaleString()} points
-                    </span>
-                  </>
-                )}
+                  ) : (
+                    <>
+                      <span className="text-2xl font-extrabold font-display text-brand-950 block">
+                        ₦{plan.priceNaira.toLocaleString()}
+                      </span>
+                      <span className="text-[11px] font-bold text-[#3D1152]">
+                        Earn {plan.pointsAward.toLocaleString()} points
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
+              <p className="text-[11px] text-[#555555] pt-2 border-t border-brand-200/70">
+                The plan starts when you buy it. Devices that connect before it ends share its time.
+              </p>
             </div>
 
             {/* Bound Account & Device Details */}
             <div className="p-4 bg-brand-50/40 border border-brand-200 rounded-xl space-y-2.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-brand-800">Account Email:</span>
-                <span className="font-semibold text-brand-950">{currentSession.email}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-brand-800 shrink-0">Account Email:</span>
+                <span className="font-semibold text-brand-950 break-all text-right">{currentSession.email}</span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-brand-800">Target Device:</span>
-                <span className="font-semibold text-brand-950">{activeBindingDeviceName}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-brand-800 shrink-0">Target Device:</span>
+                <span className="font-semibold text-brand-950 text-right">{activeBindingDeviceName}</span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-brand-800">Device Hardware MAC:</span>
-                <span className="font-mono font-bold text-brand-900">
-                  {activeBindingMac || 'Account Default'}
-                </span>
-              </div>
+              {activeBindingMac && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-brand-800 shrink-0">Device Hardware MAC:</span>
+                  <span className="font-mono font-bold text-brand-900 break-all text-right">
+                    {activeBindingMac}
+                  </span>
+                </div>
+              )}
               {canPayWithPoints && (
-                <div className="flex items-center justify-between pt-2 border-t border-brand-200">
-                  <span className="text-brand-800">Your Points Balance:</span>
-                  <span className="font-bold text-[#3D1152]">
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-brand-200">
+                  <span className="text-brand-800 shrink-0">Your Points Balance:</span>
+                  <span className="font-bold text-[#3D1152] text-right">
                     {userPoints.toLocaleString()} points (₦{userPoints.toLocaleString()})
                   </span>
                 </div>

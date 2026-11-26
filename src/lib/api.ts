@@ -24,7 +24,7 @@ export function getApiBaseUrl(): string {
 export interface LoginRequestPayload {
   email: string;
   password: string;
-  mac: string;
+  mac?: string | null;
   ip?: string | null;
   deviceName?: string | null;
 }
@@ -41,7 +41,7 @@ export interface RegisterRequestPayload {
   user_type: 'student' | 'lecturer' | 'guest' | 'gated';
   email: string;
   password: string;
-  mac: string;
+  mac?: string | null;
   ip?: string | null;
   deviceName?: string | null;
   matric_no?: string | null;
@@ -99,6 +99,7 @@ export interface PlanOut {
   price_naira: number;
   points_award: number;
   points_cost: number | null;
+  device_count?: number | null;
   speed_limit_mbps: number | null;
   popular: boolean;
 }
@@ -182,16 +183,48 @@ export async function apiRequest<T>(
 }
 
 export function apiLogin(payload: LoginRequestPayload): Promise<LoginResponse> {
+  const body: Record<string, unknown> = {
+    email: payload.email,
+    password: payload.password,
+  };
+  const trimmedMac = typeof payload.mac === 'string' ? payload.mac.trim() : '';
+  if (trimmedMac) {
+    body.mac = trimmedMac;
+  }
+  if (payload.ip !== undefined && payload.ip !== null) {
+    body.ip = payload.ip;
+  }
+  if (payload.deviceName !== undefined && payload.deviceName !== null) {
+    body.deviceName = payload.deviceName;
+  }
   return apiRequest<LoginResponse>('/api/login', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: JSON.stringify(body),
   });
 }
 
 export function apiRegister(payload: RegisterRequestPayload): Promise<MessageResponse> {
+  const body: Record<string, unknown> = {
+    user_type: payload.user_type,
+    email: payload.email,
+    password: payload.password,
+  };
+  const trimmedMac = typeof payload.mac === 'string' ? payload.mac.trim() : '';
+  if (trimmedMac) {
+    body.mac = trimmedMac;
+  }
+  if (payload.ip) {
+    body.ip = payload.ip;
+  }
+  if (payload.deviceName) {
+    body.deviceName = payload.deviceName;
+  }
+  if (payload.matric_no !== undefined && payload.matric_no !== null) {
+    body.matric_no = payload.matric_no;
+  }
   return apiRequest<MessageResponse>('/api/auth/register', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: JSON.stringify(body),
   });
 }
 
@@ -319,7 +352,7 @@ export function apiUpdateDevice(
 }
 
 export function apiDeleteDevice(deviceId: number): Promise<MessageResponse> {
-  return apiRequest<MessageResponse>(`/api/devices/${deviceId}`, {
+  return apiRequest<MessageResponse>(`/api/devices/${deviceId}?confirm=true`, {
     method: 'DELETE',
   });
 }
@@ -334,9 +367,13 @@ export function apiInitializePayment(payload: {
   plan_id: string;
   device_id?: number | null;
 }): Promise<InitializePaymentResponse> {
+  const body: Record<string, unknown> = { plan_id: payload.plan_id };
+  if (typeof payload.device_id === 'number') {
+    body.device_id = payload.device_id;
+  }
   return apiRequest<InitializePaymentResponse>('/api/payments/initialize', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: JSON.stringify(body),
   });
 }
 
@@ -348,16 +385,20 @@ export function apiVerifyPayment(reference: string): Promise<VerifyPaymentRespon
 
 export async function apiRedeemPoints(
   planId: string,
-  deviceId: number
+  deviceId?: number | null
 ): Promise<RedeemPointsResponse> {
   const baseUrl = getApiBaseUrl();
+  const body: Record<string, unknown> = { plan_id: planId };
+  if (typeof deviceId === 'number') {
+    body.device_id = deviceId;
+  }
   const res = await fetch(`${baseUrl}/api/points/redeem`, {
     method: 'POST',
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ plan_id: planId, device_id: deviceId }),
+    body: JSON.stringify(body),
   });
 
   const data = await res.json().catch(() => null);
@@ -499,12 +540,16 @@ export function mapMeToSession(
         : 'student'
   ) as 'student' | 'lecturer' | 'guest' | 'gated';
 
+  const capturedMac = capturedDevice.isRouterCaptured ? capturedDevice.macAddress : '';
+  const capturedIp = capturedDevice.isRouterCaptured ? capturedDevice.ipAddress : '';
+
   const devices: LinkedDevice[] = (me.devices || []).map((d) =>
-    mapDeviceOutToLinkedDevice(d, capturedDevice.macAddress, capturedDevice.ipAddress)
+    mapDeviceOutToLinkedDevice(d, capturedMac, capturedIp)
   );
 
-  const currentDevice =
-    devices.find((d) => d.isCurrentDevice) || devices[0] || undefined;
+  const currentDevice = capturedMac
+    ? devices.find((d) => d.isCurrentDevice)
+    : undefined;
 
   const daysLeft =
     me.days_left !== null && me.days_left !== undefined
@@ -534,11 +579,11 @@ export function mapMeToSession(
     hoursLeft: 0,
     expiryDateFormatted: formatExpiryDate(me.access_expires_at),
     autoRenew: me.auto_renew,
-    deviceName: currentDevice?.name || capturedDevice.deviceName,
-    ipAddress: currentDevice?.ipAddress || capturedDevice.ipAddress,
-    macAddress: currentDevice?.macAddress || capturedDevice.macAddress,
-    macDetectionSource: capturedDevice.captureSource,
-    activeDevices: devices.length || 1,
+    deviceName: currentDevice?.name || (capturedMac ? capturedDevice.deviceName : ''),
+    ipAddress: currentDevice?.ipAddress || capturedIp,
+    macAddress: currentDevice?.macAddress || capturedMac,
+    macDetectionSource: capturedMac ? capturedDevice.captureSource : 'Not connected via gateway',
+    activeDevices: devices.length,
     maxDevices: me.max_devices ?? undefined,
     points: typeof me.points === 'number' ? me.points : 0,
     linkedDevices: devices,

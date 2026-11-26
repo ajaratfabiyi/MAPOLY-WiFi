@@ -218,9 +218,11 @@ export default function App() {
     setSession(newSession);
     setDashboardTab(targetTab);
     if (targetTab === 'buy-plan') {
-      showToast('Registration complete! Choose an internet pass to activate your access.');
-    } else {
+      showToast('Choose an internet pass to activate your access.');
+    } else if (newSession.macAddress) {
       showToast('Welcome! Connected to MAPOLY WiFi.');
+    } else {
+      showToast('Signed in to your MAPOLY WiFi account.');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -313,7 +315,7 @@ export default function App() {
           className="w-full py-4 sm:py-8 md:py-10 flex-1 flex flex-col justify-center"
         >
           {isAdminLoginRoute ? (
-            <div className="max-w-xl w-full mx-auto px-3 sm:px-6">
+            <div className="max-w-xl w-full mx-auto px-4 sm:px-6">
               <Suspense fallback={loadingFallback}>
                 <AdminLoginPage
                   onAdminLoginSuccess={handleAdminLoginSuccess}
@@ -322,7 +324,7 @@ export default function App() {
               </Suspense>
             </div>
           ) : isAdminRoute ? (
-            <div className="max-w-7xl w-full mx-auto px-2.5 sm:px-4 md:px-6">
+            <div className="max-w-7xl w-full mx-auto px-4 md:px-6">
               {sessionBootstrapping || !session.isLoggedIn || !session.isAdmin ? (
                 loadingFallback
               ) : (
@@ -335,7 +337,7 @@ export default function App() {
             <div
               className={`${
                 session.isLoggedIn && !session.isAdmin ? 'max-w-6xl' : 'max-w-xl'
-              } w-full mx-auto px-2.5 sm:px-4 md:px-6 transition-all`}
+              } w-full mx-auto px-4 md:px-6 transition-all`}
             >
               <div id="portal">
                 {session.isLoggedIn && !session.isAdmin ? (

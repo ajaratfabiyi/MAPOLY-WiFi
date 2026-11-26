@@ -63,6 +63,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
   const [regUserType, setRegUserType] = useState<'student' | 'lecturer' | 'guest' | 'gated'>('student');
   const [regMatricNo, setRegMatricNo] = useState('');
   const [regEmail, setRegEmail] = useState('');
+  const [regMac, setRegMac] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
 
@@ -77,6 +78,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
   // UI state
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [authStatusMessage, setAuthStatusMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Password strength calculation (evaluates 6+ characters and complexity)
@@ -118,13 +120,22 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
   // Real login against https://eduwifi.name.ng/api/login
   const handleApiLogin = async (email: string, password: string) => {
+    const effectiveMac =
+      deviceInfo.isRouterCaptured && deviceInfo.macAddress
+        ? deviceInfo.macAddress.trim().toUpperCase()
+        : '';
+
     try {
       const data = await apiLogin({
         email,
         password,
-        mac: deviceInfo.macAddress,
-        ip: deviceInfo.ipAddress || null,
-        deviceName: deviceInfo.deviceName || null,
+        ...(effectiveMac
+          ? {
+              mac: effectiveMac,
+              ip: deviceInfo.ipAddress || null,
+              deviceName: deviceInfo.deviceName || null,
+            }
+          : {}),
       });
 
       setAuthStatusMessage('Loading your account & device status...');
@@ -137,12 +148,17 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
       }
 
       // If router gateway login URL and one-time RADIUS token are available for an active plan, hand off to MikroTik
-      if (data.has_active_plan && data.token && deviceInfo.linkLogin) {
+      if (effectiveMac && data.has_active_plan && data.token && deviceInfo.linkLogin) {
         redirectToMikrotik(data.username || email, data.token);
         return;
       }
 
       const session = mapMeToSession(me, deviceInfo);
+      // Sign-in without a MAC opens dashboard overview with no connect action
+      if (!effectiveMac) {
+        onLoginSuccess(session, 'overview');
+        return;
+      }
       const needsPlan = !data.has_active_plan && session.userType !== 'gated';
       onLoginSuccess(session, needsPlan ? 'buy-plan' : 'overview');
     } catch (err) {
@@ -161,6 +177,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setSuccessMessage(null);
 
     const identifier = loginIdentifier.trim();
     if (!identifier) {
@@ -171,23 +188,13 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
       setErrorMessage('Please enter a valid email address.');
       return;
     }
-    if (!loginPassword.trim()) {
+    if (!loginPassword) {
       setErrorMessage('Please enter your WiFi password.');
-      return;
-    }
-    if (loginPassword.length < 6) {
-      setErrorMessage('Password must be at least 6 characters.');
-      return;
-    }
-    if (!deviceInfo.macAddress) {
-      setErrorMessage(
-        'This device was not detected by the campus gateway. Please connect to MAPOLY WiFi and open the portal again.'
-      );
       return;
     }
 
     setIsSubmitting(true);
-    setAuthStatusMessage('Connecting to MAPOLY Core RADIUS Gateway...');
+    setAuthStatusMessage('Signing in to MAPOLY WiFi...');
     handleApiLogin(identifier, loginPassword);
   };
 
@@ -196,46 +203,39 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
     userType: 'student' | 'lecturer' | 'guest' | 'gated',
     email: string,
     password: string,
-    matricNo?: string
+    matricNo?: string,
+    optionalMac?: string
   ) => {
+    const cleanMac = (optionalMac || '').trim().toUpperCase();
     try {
       await apiRegister({
         user_type: userType,
         email,
         password,
-        mac: deviceInfo.macAddress,
-        ip: deviceInfo.ipAddress || null,
-        deviceName: deviceInfo.deviceName || null,
+        ...(cleanMac
+          ? {
+              mac: cleanMac,
+              ...(deviceInfo.isRouterCaptured && deviceInfo.ipAddress
+                ? { ip: deviceInfo.ipAddress }
+                : {}),
+              ...(deviceInfo.deviceName ? { deviceName: deviceInfo.deviceName } : {}),
+            }
+          : {}),
         matric_no: userType === 'student' && matricNo ? matricNo : null,
       });
 
-      setAuthStatusMessage('Account registered! Signing you in...');
-
-      try {
-        const loginRes = await apiLogin({
-          email,
-          password,
-          mac: deviceInfo.macAddress,
-          ip: deviceInfo.ipAddress || null,
-          deviceName: deviceInfo.deviceName || null,
-        });
-
-        if (loginRes.has_active_plan && loginRes.token && deviceInfo.linkLogin) {
-          redirectToMikrotik(loginRes.username || email, loginRes.token);
-          return;
-        }
-
-        const me = await apiGetMe();
-        const session = mapMeToSession(me, deviceInfo);
-        onLoginSuccess(session, userType === 'gated' ? 'overview' : 'buy-plan');
-      } catch {
-        setRegPassword('');
-        setRegConfirmPassword('');
-        setAuthMode('login');
-        setLoginIdentifier(email);
-        setLoginPassword('');
-        setErrorMessage('Registration complete! Please sign in with your email and password.');
-      }
+      setRegPassword('');
+      setRegConfirmPassword('');
+      setRegMac('');
+      setAuthMode('login');
+      setLoginIdentifier(email);
+      setLoginPassword('');
+      setErrorMessage(null);
+      setSuccessMessage(
+        cleanMac
+          ? 'Device registered. Sign in to connect.'
+          : 'Account created. Sign in on a device to connect it.'
+      );
     } catch (err) {
       setErrorMessage(
         err instanceof Error
@@ -254,6 +254,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
   const handleSignUpSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setSuccessMessage(null);
 
     if (regUserType === 'student' && !regMatricNo.trim()) {
       setErrorMessage('Please enter your Student Matriculation Number.');
@@ -274,24 +275,19 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
       setErrorMessage('Passwords do not match. Please ensure both password fields are identical.');
       return;
     }
-    if (!deviceInfo.macAddress) {
-      setErrorMessage(
-        'This device was not detected by the campus gateway. Please connect to MAPOLY WiFi and open the portal again.'
-      );
-      return;
-    }
 
     setIsSubmitting(true);
     setAuthStatusMessage(
       regUserType === 'gated'
-        ? 'Registering your gated device...'
+        ? 'Registering your gated account...'
         : `Registering ${regUserType.toUpperCase()} account...`
     );
     handleApiRegister(
       regUserType,
       regEmail.trim(),
       regPassword,
-      regUserType === 'student' ? regMatricNo.trim().toUpperCase() : undefined
+      regUserType === 'student' ? regMatricNo.trim().toUpperCase() : undefined,
+      regMac
     );
   };
 
@@ -381,11 +377,17 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           Welcome to <span className="text-[#F0A030]">MAPOLY WiFi</span>
         </h1>
         {/* Device MAC Capture Ribbon */}
-        <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 bg-[#1B2A4A] border border-[#F0A030]/60 px-3 py-1.5 rounded-xl sm:rounded-full text-xs text-white max-w-full">
-          <Radio className="w-3.5 h-3.5 text-[#F0A030] shrink-0" />
-          <span>Device MAC:</span>
-          <span className="font-mono font-bold text-white tracking-wider break-all">{deviceInfo.macAddress}</span>
-        </div>
+        {deviceInfo.isRouterCaptured && deviceInfo.macAddress ? (
+          <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 bg-[#1B2A4A] border border-[#F0A030]/60 px-3 py-1.5 rounded-xl sm:rounded-full text-xs text-white max-w-full">
+            <Radio className="w-3.5 h-3.5 text-[#F0A030] shrink-0" />
+            <span>Device MAC:</span>
+            <span className="font-mono font-bold text-white tracking-wider break-all">{deviceInfo.macAddress}</span>
+          </div>
+        ) : (
+          <p className="mt-2 text-xs text-white/85">
+            Campus WiFi Account &amp; Plan Portal
+          </p>
+        )}
       </div>
 
       {/* Main Body Forms */}
@@ -395,6 +397,14 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
           <p className="mb-4 text-[11px] font-mono text-[#666666] break-all">
             UA: {navigator.userAgent}
           </p>
+        )}
+
+        {/* Success message alert */}
+        {successMessage && (
+          <div className="mb-5 p-3.5 bg-[#F2F2F2] border-2 border-[#3D1152] rounded-xl flex items-start gap-3 text-[#1B2A4A] text-xs sm:text-sm font-semibold animate-in fade-in duration-150 shadow-xs">
+            <CheckCircle2 className="w-4 h-4 text-[#3D1152] shrink-0 mt-0.5" />
+            <span>{successMessage}</span>
+          </div>
         )}
 
         {/* Error message alert */}
@@ -492,17 +502,19 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={rememberDevice}
-                  onChange={(e) => setRememberDevice(e.target.checked)}
-                  className="w-4 h-4 text-[#3D1152] accent-[#3D1152] rounded border-[#CCCCCC] focus:ring-[#3D1152]"
-                />
-                <span className="text-xs text-[#222222]">Remember this device MAC</span>
-              </label>
-            </div>
+            {deviceInfo.isRouterCaptured && deviceInfo.macAddress && (
+              <div className="flex items-center justify-between pt-1">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={rememberDevice}
+                    onChange={(e) => setRememberDevice(e.target.checked)}
+                    className="w-4 h-4 text-[#3D1152] accent-[#3D1152] rounded border-[#CCCCCC] focus:ring-[#3D1152]"
+                  />
+                  <span className="text-xs text-[#222222]">Remember this device MAC</span>
+                </label>
+              </div>
+            )}
 
             <button
               type="submit"
@@ -523,6 +535,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   onClick={() => {
                     setAuthMode('signup');
                     setErrorMessage(null);
+                    setSuccessMessage(null);
                   }}
                   className="font-bold text-[#1B2A4A] hover:text-[#3D1152] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
@@ -692,6 +705,41 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             )}
 
 
+            {/* OPTIONAL DEVICE MAC ADDRESS FIELD */}
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-[#1B2A4A]">
+                  Device MAC Address (Optional)
+                </label>
+                {deviceInfo.isRouterCaptured &&
+                  deviceInfo.macAddress &&
+                  regMac.trim().toUpperCase() !== deviceInfo.macAddress.toUpperCase() && (
+                    <button
+                      type="button"
+                      onClick={() => setRegMac(deviceInfo.macAddress)}
+                      className="text-[11px] font-bold text-[#3D1152] hover:underline cursor-pointer"
+                    >
+                      Use detected MAC ({deviceInfo.macAddress})
+                    </button>
+                  )}
+              </div>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#555555]">
+                  <Radio className="w-4 h-4" />
+                </div>
+                <input
+                  type="text"
+                  value={regMac}
+                  onChange={(e) => setRegMac(e.target.value)}
+                  placeholder="AA:BB:CC:DD:EE:FF (optional)"
+                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-[#CCCCCC] rounded-xl text-sm font-mono uppercase text-[#222222] placeholder:normal-case placeholder:font-sans placeholder:text-[#777777] focus:outline-none focus:ring-2 focus:ring-[#3D1152] focus:border-[#3D1152]"
+                />
+              </div>
+              <p className="text-[11px] text-[#555555] mt-1">
+                Optional. Leave blank to create your account first and sign in on a device later.
+              </p>
+            </div>
+
             {/* PASSWORD AND CONFIRM PASSWORD (WITH PREVIEW & 6-CHARACTER STRENGTH CHECK) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div>
@@ -810,7 +858,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               className="w-full py-3 px-4 bg-[#F0A030] hover:bg-[#3D1152] active:scale-[0.99] text-[#222222] hover:text-white font-bold text-sm rounded-xl shadow-md shadow-[#1B2A4A]/15 transition-all flex items-center justify-center gap-2 group disabled:opacity-60 cursor-pointer mt-2"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Create {regUserType.charAt(0).toUpperCase() + regUserType.slice(1)} Account & Choose Plan</span>
+              <span>Create {regUserType.charAt(0).toUpperCase() + regUserType.slice(1)} Account</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </button>
 
@@ -823,6 +871,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                   onClick={() => {
                     setAuthMode('login');
                     setErrorMessage(null);
+                    setSuccessMessage(null);
                   }}
                   className="font-bold text-[#1B2A4A] hover:text-[#3D1152] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >

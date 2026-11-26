@@ -106,6 +106,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
   const [editingDeviceName, setEditingDeviceName] = useState('');
 
+  // Device removal confirmation dialog state
+  const [devicePendingRemoval, setDevicePendingRemoval] = useState<LinkedDevice | null>(null);
+  const [isRemovingDevice, setIsRemovingDevice] = useState(false);
+  const [removeDeviceError, setRemoveDeviceError] = useState<string | null>(null);
+  const cancelRemoveBtnRef = React.useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (devicePendingRemoval) {
+      cancelRemoveBtnRef.current?.focus();
+    }
+  }, [devicePendingRemoval]);
+
   // Auto-renew & Live Plans state (strictly populated from GET /api/plans)
   const [autoRenew, setAutoRenew] = useState(session.autoRenew ?? true);
   const [plans, setPlans] = useState<DataPlan[]>([]);
@@ -151,6 +163,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
       const pointsAward = typeof bp.points_award === 'number' ? bp.points_award : 0;
       const pointsCost = typeof bp.points_cost === 'number' ? bp.points_cost : null;
+      const deviceCount =
+        typeof bp.device_count === 'number' && bp.device_count > 0 ? bp.device_count : 1;
 
       if (template) {
         return {
@@ -160,6 +174,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           priceNaira: bp.price_naira,
           pointsAward,
           pointsCost,
+          deviceCount,
           duration: durationLabel,
           validity: durationLabel,
           popular: bp.popular,
@@ -177,6 +192,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         priceNaira: bp.price_naira,
         pointsAward,
         pointsCost,
+        deviceCount,
         popular: bp.popular,
         speedLimit: bp.speed_limit_mbps ? `Up to ${bp.speed_limit_mbps} Mbps` : 'High-Speed Unlimited',
         category,
@@ -185,7 +201,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           'Unlimited High-Speed Campus Internet',
           `Continuous ${bp.duration_hours} Hours Validity from Activation`,
           'No Data Limits or Megabyte Caps',
-          'Bound directly to this Device MAC Address',
+          'Works across covered devices on your account',
         ],
       };
     });
@@ -548,28 +564,41 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     }
   };
 
-  // Unlink device via FastAPI DELETE /api/devices/{device_id}
-  const handleUnlinkDevice = async (device: LinkedDevice) => {
-    if ((session.linkedDevices || []).length <= 1) {
-      showToast('Cannot remove the primary device. At least one device must remain on the account.');
-      return;
-    }
+  // Request device removal (opens confirmation dialog)
+  const handleRequestRemoveDevice = (device: LinkedDevice) => {
+    setRemoveDeviceError(null);
+    setDevicePendingRemoval(device);
+  };
+
+  // Confirm device removal via DELETE /api/devices/{device_id}?confirm=true
+  const handleConfirmRemoveDevice = async () => {
+    if (!devicePendingRemoval) return;
+    setRemoveDeviceError(null);
+    setIsRemovingDevice(true);
 
     try {
-      if (typeof device.backendId === 'number') {
-        await apiDeleteDevice(device.backendId);
+      if (typeof devicePendingRemoval.backendId === 'number') {
+        await apiDeleteDevice(devicePendingRemoval.backendId);
         await refreshSessionFromServer();
       } else {
-        const updated = (session.linkedDevices || []).filter((d) => d.id !== device.id);
+        const updated = (session.linkedDevices || []).filter(
+          (d) => d.id !== devicePendingRemoval.id
+        );
         onUpdateSession({
           ...session,
           activeDevices: updated.length,
           linkedDevices: updated,
         });
       }
-      showToast(`"${device.name}" unlinked. Device slot freed.`);
+      const removedName = devicePendingRemoval.name;
+      setDevicePendingRemoval(null);
+      showToast(`"${removedName}" removed from your account.`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not unlink device.');
+      setRemoveDeviceError(
+        err instanceof Error ? err.message : 'Could not remove device.'
+      );
+    } finally {
+      setIsRemovingDevice(false);
     }
   };
 
@@ -746,7 +775,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         ? 'bg-[#3D1152] text-white'
                         : 'bg-[#1B2A4A] text-white border border-white/20'
                     }`}>
-                      {session.linkedDevices?.length || 1} · ∞
+                      {session.linkedDevices?.length ?? 0}
                     </span>
                   </button>
 
@@ -814,7 +843,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 </div>
                 <p className="font-semibold text-white truncate text-xs">{session.planName}</p>
                 <div className="pt-1 border-t border-white/20 text-[10px]">
-                  <span className="font-mono text-white/90 truncate block">MAC: {session.macAddress}</span>
+                  <span className="font-mono text-white/90 truncate block">
+                    {session.macAddress ? `MAC: ${session.macAddress}` : 'Web dashboard session'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -896,7 +927,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     ? 'bg-[#3D1152] text-white'
                     : 'bg-[#1B2A4A] text-white border border-white/20'
                 }`}>
-                  {session.linkedDevices?.length || 1} · ∞
+                  {session.linkedDevices?.length ?? 0}
                 </span>
               </button>
 
@@ -953,7 +984,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
             <p className="font-semibold text-white truncate text-xs">{session.planName}</p>
             <div className="pt-1 border-t border-white/20 text-[10px]">
-              <span className="font-mono text-white/90 truncate block">MAC: {session.macAddress}</span>
+              <span className="font-mono text-white/90 truncate block">
+                {session.macAddress ? `MAC: ${session.macAddress}` : 'Web dashboard session'}
+              </span>
             </div>
           </div>
         </div>
@@ -987,16 +1020,22 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             <p className="text-xs text-[#555555] mt-0.5">
               {activeTab === 'overview' && 'Manage your active device, points balance, current plan, and automatic subscription renewal.'}
               {activeTab === 'manage-devices' && 'See all devices linked to this account, check their current plan, and update plans or toggle auto-renewal.'}
-              {activeTab === 'buy-plan' && 'Choose an unlimited internet pass bound directly to your device MAC address — pay with Paystack or redeem points.'}
+              {activeTab === 'buy-plan' && 'Choose an unlimited internet pass — pay with Paystack or redeem points.'}
               {activeTab === 'profile' && 'View and manage your registered student identity credentials.'}
               {activeTab === 'settings' && 'Update your WiFi portal password and security preferences.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#1B2A4A] bg-white px-2.5 py-1 rounded-lg border border-[#D4D4D4]">
-              <span className="w-2 h-2 rounded-full bg-[#F0A030] animate-pulse shrink-0"></span>
-              <span>MAC: {session.macAddress || 'Not detected'}</span>
-            </span>
+            {session.macAddress ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#1B2A4A] bg-white px-2.5 py-1 rounded-lg border border-[#D4D4D4] break-all">
+                <span className="w-2 h-2 rounded-full bg-[#F0A030] animate-pulse shrink-0"></span>
+                <span>MAC: {session.macAddress}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#555555] bg-white px-2.5 py-1 rounded-lg border border-[#D4D4D4]">
+                Dashboard session
+              </span>
+            )}
             {session.ipAddress && (
               <span className="text-xs font-mono font-bold text-[#222222] bg-white px-2.5 py-1 rounded-lg border border-[#D4D4D4]">
                 IP: {session.ipAddress}
@@ -1141,48 +1180,67 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
 
             {/* Linked Devices List */}
-            <div className="border border-[#D4D4D4] rounded-2xl p-5 bg-white text-[#222222]">
-              <div className="flex items-center justify-between mb-3">
+            <div className="border border-[#D4D4D4] rounded-2xl p-4 sm:p-5 bg-white text-[#222222]">
+              <div className="flex items-center justify-between gap-2 mb-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#1B2A4A]">
-                  Registered Devices on This Account ({session.linkedDevices?.length || 1} Active · Unlimited Devices)
+                  Registered Devices on This Account ({session.linkedDevices.length})
                 </h4>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('manage-devices')}
+                  className="text-xs font-bold text-[#3D1152] hover:underline cursor-pointer shrink-0"
+                >
+                  Manage
+                </button>
               </div>
 
-              <div className="space-y-2">
-                <div className="p-3 bg-[#F2F2F2] border border-[#D4D4D4] rounded-xl flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Smartphone className="w-5 h-5 text-[#3D1152]" />
-                    <div>
-                      <span className="text-xs font-bold text-[#222222] block">
-                        {session.deviceName || 'Primary Mobile Device'} (Current Device)
-                      </span>
-                      <span className="text-[11px] font-mono text-[#555555]">
-                        MAC: {session.macAddress || 'A4:C3:F0:88:91:2E'} · IP: {session.ipAddress}
+              {session.linkedDevices.length === 0 ? (
+                <div className="p-4 bg-[#F2F2F2]/70 border border-[#D4D4D4] rounded-xl text-xs text-[#555555]">
+                  No devices connected yet. Sign in on a device on MAPOLY WiFi to connect it.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {session.linkedDevices.map((device) => (
+                    <div
+                      key={device.id}
+                      className="p-3 bg-[#F2F2F2] border border-[#D4D4D4] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {device.deviceType === 'laptop' ? (
+                          <Laptop className="w-5 h-5 text-[#1B2A4A] shrink-0" />
+                        ) : device.deviceType === 'tablet' ? (
+                          <Tablet className="w-5 h-5 text-[#1B2A4A] shrink-0" />
+                        ) : (
+                          <Smartphone className="w-5 h-5 text-[#3D1152] shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-[#222222] block truncate">
+                            {device.name}
+                            {device.isCurrentDevice ? ' (Current Device)' : ''}
+                          </span>
+                          <span className="text-[11px] font-mono text-[#555555] break-all block">
+                            MAC: {device.macAddress}
+                            {device.ipAddress && device.ipAddress !== '—' ? ` · IP: ${device.ipAddress}` : ''}
+                          </span>
+                        </div>
+                      </div>
+                      <span
+                        className={`text-[11px] font-bold px-2.5 py-0.5 rounded border self-start sm:self-auto shrink-0 ${
+                          device.isCurrentDevice
+                            ? 'bg-[#3D1152] text-white border-[#3D1152]'
+                            : 'text-[#1B2A4A] bg-white border-[#CCCCCC]'
+                        }`}
+                      >
+                        {device.isCurrentDevice
+                          ? 'Active Session'
+                          : device.status === 'active'
+                            ? 'Active'
+                            : 'Registered'}
                       </span>
                     </div>
-                  </div>
-                  <span className="text-[11px] font-bold text-[#1B2A4A] bg-white px-2.5 py-0.5 rounded border border-[#CCCCCC]">
-                    Active Session
-                  </span>
+                  ))}
                 </div>
-
-                <div className="p-3 bg-white border border-[#D4D4D4] rounded-xl flex items-center justify-between text-[#222222]">
-                  <div className="flex items-center gap-3">
-                    <Laptop className="w-5 h-5 text-[#1B2A4A]" />
-                    <div>
-                      <span className="text-xs font-bold text-[#222222] block">
-                        Additional Devices (Laptop / Tablet / Phone)
-                      </span>
-                      <span className="text-[11px] font-mono text-[#555555]">
-                        Unlimited devices allowed · Connect any device to bind MAC address
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-[11px] text-[#222222] font-bold bg-[#F0A030] px-2.5 py-0.5 rounded">
-                    Unlimited
-                  </span>
-                </div>
-              </div>
+              )}
             </div>
 
             {/* Payment History Card */}
@@ -1347,13 +1405,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <span className="px-2 py-0.5 rounded-full bg-[#1B2A4A] text-white font-mono text-[10px] font-bold uppercase tracking-wider border border-[#F0A030]/60">
-                    {session.linkedDevices?.length || 1} Linked · Unlimited Devices
+                    {session.linkedDevices?.length ?? 0} Linked
                   </span>
                   <span className="text-xs text-white/90">· {session.userType || 'student'} Account</span>
                 </div>
                 <h3 className="text-lg font-bold text-white">Active Device Management</h3>
                 <p className="text-xs text-white/90 max-w-xl mt-0.5">
-                  View all devices linked to this account, check their current duration plans, toggle individual auto-renewals, or assign new plans. Unlimited devices supported per account.
+                  View all devices linked to this account, check their current duration plans, toggle individual auto-renewals, or assign new plans.
                 </p>
               </div>
 
@@ -1376,7 +1434,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     <h4 className="text-sm font-bold text-[#1B2A4A]">Add New Device to Account</h4>
                   </div>
                   <span className="text-[11px] bg-[#F0A030] text-[#222222] px-2 py-0.5 rounded-full font-bold">
-                    Device #{(session.linkedDevices?.length || 1) + 1} · Unlimited
+                    Device #{(session.linkedDevices?.length ?? 0) + 1}
                   </span>
                 </div>
 
@@ -1447,30 +1505,25 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
             {/* List of Connected Devices */}
             <div className="space-y-4">
-              {(session.linkedDevices && session.linkedDevices.length > 0
-                ? session.linkedDevices
-                : [
-                    {
-                      id: 'dev_primary',
-                      name: session.deviceName || 'Primary Student Device',
-                      macAddress: session.macAddress,
-                      ipAddress: session.ipAddress,
-                      isCurrentDevice: true,
-                      boundPlan: session.planName,
-                      daysLeft: session.daysLeft,
-                      expiryDateFormatted: session.expiryDateFormatted,
-                      autoRenew: session.autoRenew,
-                      boundAt: 'Today',
-                      status: 'active' as const,
-                    },
-                  ]
-              ).map((device) => {
-                const isCurrent = device.isCurrentDevice || device.macAddress === session.macAddress;
-                const effectivePlan = isCurrent ? session.planName : (device.boundPlan || 'No Active Plan');
-                const effectiveDays = isCurrent ? session.daysLeft : (device.daysLeft ?? 0);
-                const effectiveExpiry = isCurrent ? session.expiryDateFormatted : (device.expiryDateFormatted || 'No active subscription');
-                const effectiveAutoRenew = isCurrent ? (session.autoRenew ?? autoRenew) : (device.autoRenew ?? false);
-                const isEditingThis = editingDeviceId === device.id;
+              {(!session.linkedDevices || session.linkedDevices.length === 0) ? (
+                <div className="p-6 bg-white rounded-2xl border border-[#D4D4D4] text-center space-y-2">
+                  <Smartphone className="w-8 h-8 text-[#3D1152] mx-auto" />
+                  <h4 className="text-sm font-bold text-[#1B2A4A]">No devices connected yet</h4>
+                  <p className="text-xs text-[#555555] max-w-md mx-auto">
+                    Sign in from a device while connected to MAPOLY WiFi to register it, or add a device MAC address manually above.
+                  </p>
+                </div>
+              ) : (
+                session.linkedDevices.map((device) => {
+                  const isCurrent =
+                    Boolean(session.macAddress) &&
+                    (device.isCurrentDevice ||
+                      device.macAddress.toUpperCase() === session.macAddress.toUpperCase());
+                  const effectivePlan = isCurrent ? session.planName : (device.boundPlan || 'No Active Plan');
+                  const effectiveDays = isCurrent ? session.daysLeft : (device.daysLeft ?? 0);
+                  const effectiveExpiry = isCurrent ? session.expiryDateFormatted : (device.expiryDateFormatted || 'No active subscription');
+                  const effectiveAutoRenew = isCurrent ? (session.autoRenew ?? autoRenew) : (device.autoRenew ?? false);
+                  const isEditingThis = editingDeviceId === device.id;
 
                 return (
                   <div
@@ -1641,87 +1694,87 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           </button>
                         )}
 
-                        {/* Unlink Device if not primary */}
-                        {!isCurrent && (
-                          <button
-                            type="button"
-                            onClick={() => handleUnlinkDevice(device)}
-                            className="p-2 text-[#1B2A4A] hover:text-[#3D1152] hover:bg-[#F2F2F2] rounded-xl transition-colors cursor-pointer"
-                            title="Unlink and disconnect this device"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
+                        {/* Remove Device button */}
+                        <button
+                          type="button"
+                          onClick={() => handleRequestRemoveDevice(device)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 text-[#1B2A4A] hover:text-[#3D1152] bg-[#F2F2F2] hover:bg-[#E5E5E5] rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                          title="Remove this device"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
                       </div>
                     </div>
                   </div>
                 );
-              })}
+              })
+              )}
             </div>
           </div>
         )}
 
         {/* ========================================================================= */}
-        {/* TAB 3: BUY PLAN - 2 DAYS, WEEKLY, BI-WEEKLY, AND MONTHLY PLANS */}
+        {/* TAB 3: BUY PLAN - STOREFRONT WITH OPTIONAL DEVICE SELECTOR */}
         {/* ========================================================================= */}
         {activeTab === 'buy-plan' && canBuyPlans && (
           <div className="space-y-6">
-            {/* Target Device Banner if targeted from Manage Devices */}
-            {selectedTargetDevice ? (
-              <div className="p-4 bg-[#3D1152] border border-[#2C0B3C] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-white shadow-md">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-white text-[#3D1152] flex items-center justify-center shrink-0">
-                    <Laptop className="w-5 h-5" />
+            {/* Optional Device Selector */}
+            <div className="p-4 sm:p-5 bg-white border border-[#D4D4D4] rounded-2xl space-y-3 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-[#3D1152] text-white flex items-center justify-center shrink-0">
+                    <Laptop className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#F0A030]">
-                      Selected Target Device
-                    </span>
-                    <h4 className="text-sm font-bold text-white">
-                      Assigning Pass to: {selectedTargetDevice.name}
+                    <h4 className="text-sm font-bold text-[#1B2A4A]">
+                      Select Device (Optional)
                     </h4>
-                    <p className="text-xs text-white/90 font-mono">
-                      Target Hardware MAC: {selectedTargetDevice.macAddress}
+                    <p className="text-xs text-[#555555]">
+                      Choose a registered device or leave unselected to buy a plan for your account.
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedTargetDevice(null);
-                    showToast('Reset target to your current device.');
+                {session.macAddress && (
+                  <button
+                    type="button"
+                    onClick={() => setShowMacModal(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1B2A4A] hover:bg-[#3D1152] text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer self-start sm:self-auto transition-colors"
+                    title="Inspect how MAC address is captured"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-[#F0A030]" />
+                    <span>MAC Verified (Inspect)</span>
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="buy-plan-device-select"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[#1B2A4A] mb-1.5"
+                >
+                  Target Device (Optional)
+                </label>
+                <select
+                  id="buy-plan-device-select"
+                  value={selectedTargetDevice?.id || ''}
+                  onChange={(e) => {
+                    const found =
+                      session.linkedDevices.find((d) => d.id === e.target.value) || null;
+                    setSelectedTargetDevice(found);
                   }}
-                  className="px-3 py-1.5 bg-white hover:bg-[#F2F2F2] text-[#3D1152] text-xs font-bold rounded-lg transition-colors cursor-pointer self-start sm:self-auto"
+                  className="w-full px-3.5 py-2.5 bg-[#F2F2F2]/60 border border-[#CCCCCC] rounded-xl text-xs sm:text-sm font-semibold text-[#222222] focus:outline-none focus:ring-2 focus:ring-[#3D1152] focus:border-[#3D1152] cursor-pointer"
                 >
-                  Reset to Current Device
-                </button>
+                  <option value="">No specific device (buy for account)</option>
+                  {session.linkedDevices.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.macAddress})
+                      {d.isCurrentDevice ? ' — Current Device' : ''}
+                    </option>
+                  ))}
+                </select>
               </div>
-            ) : (
-              /* Bound Device Hardware MAC callout banner */
-              <div className="p-4 bg-[#F2F2F2] border border-[#D4D4D4] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#3D1152] text-white flex items-center justify-center shrink-0">
-                    <Smartphone className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-[#1B2A4A]">Device Hardware MAC Binding</h4>
-                    <p className="text-xs text-[#222222]">
-                      Your subscription will link directly to this physical device:{' '}
-                      <span className="font-mono font-extrabold text-[#1B2A4A]">{session.macAddress || 'A4:C3:F0:88:91:2E'}</span>
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowMacModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1B2A4A] hover:bg-[#3D1152] text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer self-start sm:self-auto transition-colors"
-                  title="Inspect how MAC address is captured"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-[#F0A030]" />
-                  <span>MAC Verified (Inspect)</span>
-                </button>
-              </div>
-            )}
+            </div>
 
             {/* Points Balance Summary Strip */}
             <div className="p-3.5 sm:p-4 bg-white border border-[#D4D4D4] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
@@ -1772,79 +1825,91 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {plans.map((plan) => (
-                  <div
-                    key={plan.id}
-                    className={`bg-white rounded-2xl p-6 border transition-all flex flex-col justify-between shadow-xs relative ${
-                      plan.popular
-                        ? 'border-[#F0A030] ring-2 ring-[#F0A030]/30 shadow-md'
-                        : 'border-[#D4D4D4] hover:border-[#3D1152]/70 hover:shadow-md'
-                    }`}
-                  >
-                    {plan.popular && (
-                      <div className="absolute -top-3 right-6 bg-[#F0A030] text-[#222222] text-[10px] font-extrabold uppercase tracking-wider px-3 py-0.5 rounded-full shadow-sm">
-                        Most Popular Pass
+                {plans.map((plan) => {
+                  const deviceCount = plan.deviceCount ?? 1;
+                  const coversLabel =
+                    deviceCount === 1 ? 'Covers 1 device' : `Covers ${deviceCount} devices`;
+
+                  return (
+                    <div
+                      key={plan.id}
+                      className={`bg-white rounded-2xl p-5 sm:p-6 border transition-all flex flex-col justify-between shadow-xs relative ${
+                        plan.popular
+                          ? 'border-[#F0A030] ring-2 ring-[#F0A030]/30 shadow-md'
+                          : 'border-[#D4D4D4] hover:border-[#3D1152]/70 hover:shadow-md'
+                      }`}
+                    >
+                      {plan.popular && (
+                        <div className="absolute -top-3 right-6 bg-[#F0A030] text-[#222222] text-[10px] font-extrabold uppercase tracking-wider px-3 py-0.5 rounded-full shadow-sm">
+                          Most Popular Pass
+                        </div>
+                      )}
+
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <span className="px-2.5 py-0.5 rounded-md bg-[#F2F2F2] text-[#1B2A4A] font-bold text-xs border border-[#D4D4D4]">
+                            {plan.duration}
+                          </span>
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F2F2F2] text-[#3D1152] font-bold text-[11px] border border-[#D4D4D4]">
+                            <Sparkles className="w-3 h-3" />
+                            <span>Earn {plan.pointsAward.toLocaleString()} points</span>
+                          </span>
+                        </div>
+
+                        <h3 className="text-lg font-bold text-[#1B2A4A] mt-1">{plan.title}</h3>
+                        <p className="text-xs font-bold text-[#3D1152] mt-1">{coversLabel}</p>
+                        <p className="text-xs text-[#555555] mt-1 leading-relaxed">{plan.tagline}</p>
+
+                        <div className="mt-4 pt-3 border-t border-[#E2E2E2]">
+                          <div className="flex items-baseline gap-2">
+                            <span className="text-3xl font-extrabold font-display text-[#222222]">
+                              ₦{plan.priceNaira.toLocaleString()}
+                            </span>
+                            <span className="text-xs text-[#555555] font-medium">/ {plan.duration} (Unlimited)</span>
+                          </div>
+                          <p className="text-[11px] text-[#555555] mt-1.5 leading-snug">
+                            The plan starts when you buy it. Devices that connect before it ends share its time.
+                          </p>
+                        </div>
+
+                        <ul className="space-y-2 my-5">
+                          {plan.features.map((feat, idx) => (
+                            <li key={idx} className="flex items-start gap-2 text-xs text-[#222222]">
+                              <Check className="w-3.5 h-3.5 text-[#3D1152] shrink-0 mt-0.5" />
+                              <span>{feat}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-                    )}
 
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="px-2.5 py-0.5 rounded-md bg-[#F2F2F2] text-[#1B2A4A] font-bold text-xs border border-[#D4D4D4]">
-                          {plan.duration}
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F2F2F2] text-[#3D1152] font-bold text-[11px] border border-[#D4D4D4]">
-                          <Sparkles className="w-3 h-3" />
-                          <span>Earn {plan.pointsAward.toLocaleString()} points</span>
-                        </span>
-                      </div>
-
-                      <h3 className="text-lg font-bold text-[#1B2A4A] mt-1">{plan.title}</h3>
-                      <p className="text-xs text-[#555555] mt-1 leading-relaxed">{plan.tagline}</p>
-
-                      <div className="my-4 pt-3 border-t border-[#E2E2E2] flex items-baseline gap-2">
-                        <span className="text-3xl font-extrabold font-display text-[#222222]">
-                          ₦{plan.priceNaira.toLocaleString()}
-                        </span>
-                        <span className="text-xs text-[#555555] font-medium">/ {plan.duration} (Unlimited)</span>
-                      </div>
-
-                      <ul className="space-y-2 mb-6">
-                        {plan.features.map((feat, idx) => (
-                          <li key={idx} className="flex items-start gap-2 text-xs text-[#222222]">
-                            <Check className="w-3.5 h-3.5 text-[#3D1152] shrink-0 mt-0.5" />
-                            <span>{feat}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="space-y-2">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenBuyPlan(plan, 'cash')}
-                        className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-[0.98] ${
-                          plan.popular
-                            ? 'bg-[#F0A030] hover:bg-[#3D1152] text-[#222222] hover:text-white'
-                            : 'bg-[#1B2A4A] hover:bg-[#3D1152] text-white'
-                        }`}
-                      >
-                        <CreditCard className="w-4 h-4" />
-                        <span>Subscribe & Pay ₦{plan.priceNaira.toLocaleString()}</span>
-                      </button>
-
-                      {plan.pointsCost !== null && plan.pointsCost !== undefined && (
+                      <div className="space-y-2">
                         <button
                           type="button"
-                          onClick={() => handleOpenBuyPlan(plan, 'points')}
-                          className="w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer bg-[#3D1152] hover:bg-[#1B2A4A] text-white shadow-xs active:scale-[0.98]"
+                          onClick={() => handleOpenBuyPlan(plan, 'cash')}
+                          className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-[0.98] ${
+                            plan.popular
+                              ? 'bg-[#F0A030] hover:bg-[#3D1152] text-[#222222] hover:text-white'
+                              : 'bg-[#1B2A4A] hover:bg-[#3D1152] text-white'
+                          }`}
                         >
-                          <Coins className="w-4 h-4 text-[#F0A030]" />
-                          <span>Buy with {plan.pointsCost.toLocaleString()} points</span>
+                          <CreditCard className="w-4 h-4" />
+                          <span>Subscribe & Pay ₦{plan.priceNaira.toLocaleString()}</span>
                         </button>
-                      )}
+
+                        {plan.pointsCost !== null && plan.pointsCost !== undefined && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenBuyPlan(plan, 'points')}
+                            className="w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer bg-[#3D1152] hover:bg-[#1B2A4A] text-white shadow-xs active:scale-[0.98]"
+                          >
+                            <Coins className="w-4 h-4 text-[#F0A030]" />
+                            <span>Buy with {plan.pointsCost.toLocaleString()} points</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1932,27 +1997,31 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   <span className="text-[11px] text-[#666666] font-semibold uppercase tracking-wider block">
                     Matric No / Identifier
                   </span>
-                  <span className="text-base font-bold font-mono text-[#222222]">{session.matricNo}</span>
+                  <span className="text-base font-bold font-mono text-[#222222] break-all">
+                    {session.matricNo || '—'}
+                  </span>
                 </div>
 
                 <div className="p-4 bg-white border border-[#D4D4D4] rounded-xl">
                   <span className="text-[11px] text-[#666666] font-semibold uppercase tracking-wider block">Registered Email</span>
-                  <span className="text-base font-bold text-[#222222]">{session.email || 'N/A'}</span>
+                  <span className="text-base font-bold text-[#222222] break-all">{session.email || 'N/A'}</span>
                 </div>
 
                 <div className="p-4 bg-white border border-[#D4D4D4] rounded-xl">
                   <span className="text-[11px] text-[#666666] font-semibold uppercase tracking-wider block">Department / Faculty</span>
-                  <span className="text-base font-bold text-[#222222]">{session.department || 'Computer Science'}</span>
+                  <span className="text-base font-bold text-[#222222]">{session.department || '—'}</span>
                 </div>
 
                 <div className="p-4 bg-white border border-[#D4D4D4] rounded-xl">
                   <span className="text-[11px] text-[#666666] font-semibold uppercase tracking-wider block">Phone Number</span>
-                  <span className="text-base font-bold font-mono text-[#222222]">{session.phone || '08123456789'}</span>
+                  <span className="text-base font-bold font-mono text-[#222222]">{session.phone || 'Not set'}</span>
                 </div>
 
                 <div className="p-4 bg-white border border-[#D4D4D4] rounded-xl">
-                  <span className="text-[11px] text-[#666666] font-semibold uppercase tracking-wider block">Bound Device MAC</span>
-                  <span className="text-base font-bold font-mono text-[#1B2A4A]">{session.macAddress}</span>
+                  <span className="text-[11px] text-[#666666] font-semibold uppercase tracking-wider block">Current Device MAC</span>
+                  <span className="text-base font-bold font-mono text-[#1B2A4A] break-all">
+                    {session.macAddress || 'Not connected'}
+                  </span>
                 </div>
 
                 <div className="p-4 bg-white border border-[#D4D4D4] rounded-xl">
@@ -2208,7 +2277,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           <div className="relative">
             <Laptop className={`w-4 h-4 mb-0.5 ${activeTab === 'manage-devices' ? 'text-[#3D1152] stroke-[2.5]' : 'text-[#555555]'}`} />
             <span className="absolute -top-1 -right-2 px-1 py-0.2 bg-[#3D1152] text-white rounded-full text-[8px] font-mono font-bold leading-tight">
-              {session.linkedDevices?.length || 1}
+              {session.linkedDevices?.length ?? 0}
             </span>
           </div>
           <span>Devices</span>
@@ -2273,6 +2342,78 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         }}
         onPaymentSuccess={handlePaymentComplete}
       />
+
+      {/* Device Removal Confirmation Dialog */}
+      {devicePendingRemoval && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="remove-device-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1B2A4A]/70 backdrop-blur-xs animate-in fade-in duration-150"
+        >
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-[#D4D4D4] overflow-hidden text-[#222222]">
+            <div className="bg-[#3D1152] text-white px-5 py-3.5 border-b border-[#2C0B3C] flex items-center justify-between gap-2">
+              <h3 id="remove-device-dialog-title" className="text-sm font-bold">
+                Remove device
+              </h3>
+              <button
+                type="button"
+                disabled={isRemovingDevice}
+                onClick={() => {
+                  setDevicePendingRemoval(null);
+                  setRemoveDeviceError(null);
+                }}
+                className="text-white/80 hover:text-white p-1 rounded-lg cursor-pointer disabled:opacity-50"
+                aria-label="Close dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="p-3 bg-[#F2F2F2] border border-[#D4D4D4] rounded-xl text-xs">
+                <p className="font-bold text-[#1B2A4A]">{devicePendingRemoval.name}</p>
+                <p className="font-mono text-[#555555] break-all mt-0.5">
+                  MAC: {devicePendingRemoval.macAddress}
+                </p>
+              </div>
+              <p className="text-sm text-[#222222] leading-relaxed font-medium">
+                Remove this device? Any time left on its plan is lost. This cannot be undone.
+              </p>
+
+              {removeDeviceError && (
+                <div className="p-3 bg-[#F2F2F2] border-2 border-[#3D1152] rounded-xl text-xs text-[#222222] flex items-start gap-2 font-semibold">
+                  <AlertCircle className="w-4 h-4 text-[#3D1152] shrink-0 mt-0.5" />
+                  <span>{removeDeviceError}</span>
+                </div>
+              )}
+
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
+                <button
+                  ref={cancelRemoveBtnRef}
+                  type="button"
+                  autoFocus
+                  disabled={isRemovingDevice}
+                  onClick={() => {
+                    setDevicePendingRemoval(null);
+                    setRemoveDeviceError(null);
+                  }}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-white hover:bg-[#F2F2F2] text-[#1B2A4A] border border-[#CCCCCC] font-bold text-xs rounded-xl cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#3D1152] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isRemovingDevice}
+                  onClick={handleConfirmRemoveDevice}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-[#F4364A] hover:bg-[#3D1152] text-white font-bold text-xs rounded-xl cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  {isRemovingDevice ? 'Removing...' : 'Remove device'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Device MAC Details & Capture Method Modal */}
       <DeviceMacModal

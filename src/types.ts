@@ -63,6 +63,7 @@ export interface DataPlan {
   category: '2-days' | 'weekly' | 'bi-weekly' | 'monthly' | 'daily' | 'semester';
   speedLimit: string;
   isUnlimited: boolean;
+  deviceCount?: number;
   dataAmount?: string;
   dataGB?: number;
 }
