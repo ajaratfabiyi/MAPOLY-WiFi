@@ -36,6 +36,9 @@ import {
   X,
   Coins,
   Sparkles,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import { UserSession, LinkedDevice, DataPlan, PaymentReceipt } from '../types';
 import { DATA_PLANS } from '../data/mockData';
@@ -49,6 +52,7 @@ import {
   apiGetMe,
   apiGetMyPayments,
   apiListPlans,
+  apiSetDevicePriority,
   apiUpdateDevice,
   apiUpdateMe,
   apiUpdateMyPassword,
@@ -64,7 +68,7 @@ interface StudentDashboardProps {
   onSessionExpired?: () => void;
   onUpdateSession: (updated: UserSession) => void;
   showToast: (msg: string) => void;
-  initialTab?: 'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings';
+  initialTab?: 'overview' | 'manage-devices' | 'device-priority' | 'buy-plan' | 'profile' | 'settings';
 }
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({
@@ -75,8 +79,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   showToast,
   initialTab = 'overview',
 }) => {
-  // Navigation tabs: 'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings'
-  const [activeTab, setActiveTab] = useState<'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings'>(initialTab);
+  // Navigation tabs: 'overview' | 'manage-devices' | 'device-priority' | 'buy-plan' | 'profile' | 'settings'
+  const [activeTab, setActiveTab] = useState<'overview' | 'manage-devices' | 'device-priority' | 'buy-plan' | 'profile' | 'settings'>(initialTab);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Sync activeTab when initialTab prop changes (e.g. after newly registering)
@@ -117,6 +121,32 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       cancelRemoveBtnRef.current?.focus();
     }
   }, [devicePendingRemoval]);
+
+  // Device priority ordering state (PUT /api/devices/priority)
+  const computeInitialPriorityOrder = (devices: LinkedDevice[]): number[] => {
+    const withBackendId = devices.filter(
+      (d): d is LinkedDevice & { backendId: number } => typeof d.backendId === 'number'
+    );
+    const hasExplicitPriority = withBackendId.some((d) => typeof d.priority === 'number');
+    if (hasExplicitPriority) {
+      return withBackendId
+        .filter((d) => typeof d.priority === 'number')
+        .sort((a, b) => (a.priority as number) - (b.priority as number))
+        .map((d) => d.backendId);
+    }
+    return withBackendId.map((d) => d.backendId);
+  };
+
+  const [priorityOrderIds, setPriorityOrderIds] = useState<number[]>(() =>
+    computeInitialPriorityOrder(session.linkedDevices || [])
+  );
+  const [isSavingPriority, setIsSavingPriority] = useState(false);
+  const [priorityError, setPriorityError] = useState<string | null>(null);
+  const [prioritySuccess, setPrioritySuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPriorityOrderIds(computeInitialPriorityOrder(session.linkedDevices || []));
+  }, [session.linkedDevices]);
 
   // Auto-renew & Live Plans state (strictly populated from GET /api/plans)
   const [autoRenew, setAutoRenew] = useState(session.autoRenew ?? true);
@@ -626,6 +656,54 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     }
   };
 
+  const handleMovePriority = (deviceId: number, direction: 'up' | 'down') => {
+    setPriorityError(null);
+    setPrioritySuccess(null);
+    setPriorityOrderIds((prev) => {
+      const idx = prev.indexOf(deviceId);
+      if (idx === -1) return prev;
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(idx, 1);
+      next.splice(targetIdx, 0, moved);
+      return next;
+    });
+  };
+
+  const handleExcludeFromPriority = (deviceId: number) => {
+    setPriorityError(null);
+    setPrioritySuccess(null);
+    setPriorityOrderIds((prev) => prev.filter((id) => id !== deviceId));
+  };
+
+  const handleIncludeInPriority = (deviceId: number) => {
+    setPriorityError(null);
+    setPrioritySuccess(null);
+    setPriorityOrderIds((prev) => (prev.includes(deviceId) ? prev : [...prev, deviceId]));
+  };
+
+  const handleSaveDevicePriority = async () => {
+    setPriorityError(null);
+    setPrioritySuccess(null);
+    setIsSavingPriority(true);
+    try {
+      const res = await apiSetDevicePriority(priorityOrderIds);
+      await refreshSessionFromServer();
+      const msg =
+        res?.message?.trim() ||
+        'Device priority order saved. Account plans will connect devices in this order.';
+      setPrioritySuccess(msg);
+      showToast('Device priority saved.');
+    } catch (err) {
+      setPriorityError(
+        err instanceof Error ? err.message : 'Could not save device priority.'
+      );
+    } finally {
+      setIsSavingPriority(false);
+    }
+  };
+
   const handleOpenBuyPlan = (plan: DataPlan, mode: 'cash' | 'points' = 'cash') => {
     setSelectedPlanForPayment(plan);
     setSelectedPaymentMode(mode);
@@ -777,6 +855,21 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     }`}>
                       {session.linkedDevices?.length ?? 0}
                     </span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setActiveTab('device-priority');
+                      setIsMobileSidebarOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
+                      activeTab === 'device-priority'
+                        ? 'bg-white text-[#3D1152] font-bold shadow-sm'
+                        : 'text-white/95 hover:text-white hover:bg-[#1B2A4A]/70'
+                    }`}
+                  >
+                    <ArrowUpDown className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Device Priority</span>
                   </button>
 
                   {canBuyPlans && (<button
@@ -931,6 +1024,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 </span>
               </button>
 
+              <button
+                onClick={() => setActiveTab('device-priority')}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
+                  activeTab === 'device-priority'
+                    ? 'bg-white text-[#3D1152] font-bold shadow-sm'
+                    : 'text-white/95 hover:text-white hover:bg-[#1B2A4A]/70'
+                }`}
+              >
+                <ArrowUpDown className="w-4 h-4 shrink-0" />
+                <span className="truncate">Device Priority</span>
+              </button>
+
               {canBuyPlans && (<button
                 onClick={() => setActiveTab('buy-plan')}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-left ${
@@ -1013,6 +1118,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             <h2 className="text-lg sm:text-xl md:text-2xl font-bold font-display text-[#1B2A4A]">
               {activeTab === 'overview' && 'Active Device & Plan'}
               {activeTab === 'manage-devices' && 'Manage Connected Devices'}
+              {activeTab === 'device-priority' && 'Device Priority Order'}
               {activeTab === 'buy-plan' && 'Buy Internet Plan'}
               {activeTab === 'profile' && 'Student Profile'}
               {activeTab === 'settings' && 'Account Settings & Password'}
@@ -1020,6 +1126,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             <p className="text-xs text-[#555555] mt-0.5">
               {activeTab === 'overview' && 'Manage your active device, points balance, current plan, and automatic subscription renewal.'}
               {activeTab === 'manage-devices' && 'See all devices linked to this account, check their current plan, and update plans or toggle auto-renewal.'}
+              {activeTab === 'device-priority' && 'Order your devices so multi-device or open account plans connect to your preferred devices first.'}
               {activeTab === 'buy-plan' && 'Choose an unlimited internet pass — pay with Paystack or redeem points.'}
               {activeTab === 'profile' && 'View and manage your registered student identity credentials.'}
               {activeTab === 'settings' && 'Update your WiFi portal password and security preferences.'}
@@ -1415,14 +1522,24 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setIsAddingDevice(!isAddingDevice)}
-                className="px-4 py-2.5 bg-[#F0A030] hover:bg-white active:scale-[0.98] text-[#222222] hover:text-[#3D1152] font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap self-start sm:self-auto"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{isAddingDevice ? 'Cancel Adding' : 'Add Device'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('device-priority')}
+                  className="px-3.5 py-2.5 bg-[#1B2A4A] hover:bg-white text-white hover:text-[#3D1152] border border-white/25 font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                >
+                  <ArrowUpDown className="w-4 h-4 text-[#F0A030]" />
+                  <span>Device Priority</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAddingDevice(!isAddingDevice)}
+                  className="px-4 py-2.5 bg-[#F0A030] hover:bg-white active:scale-[0.98] text-[#222222] hover:text-[#3D1152] font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{isAddingDevice ? 'Cancel Adding' : 'Add Device'}</span>
+                </button>
+              </div>
             </div>
 
             {/* Inline Add Device Form Modal/Card */}
@@ -1713,6 +1830,229 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
           </div>
         )}
+
+        {/* ========================================================================= */}
+        {/* TAB 2B: DEVICE PRIORITY - ORDER DEVICES FOR AUTOMATIC PLAN LINKING */}
+        {/* ========================================================================= */}
+        {activeTab === 'device-priority' && (() => {
+          const accountDevices = (session.linkedDevices || []).filter(
+            (d): d is LinkedDevice & { backendId: number } => typeof d.backendId === 'number'
+          );
+          const deviceById = new Map(accountDevices.map((d) => [d.backendId, d]));
+          const prioritizedDevices = priorityOrderIds
+            .map((id) => deviceById.get(id))
+            .filter((d): d is LinkedDevice & { backendId: number } => Boolean(d));
+          const unprioritizedDevices = accountDevices.filter(
+            (d) => !priorityOrderIds.includes(d.backendId)
+          );
+
+          return (
+            <div className="space-y-5">
+              <div className="p-5 bg-[#3D1152] text-white rounded-2xl shadow-md border border-[#2C0B3C] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="px-2 py-0.5 rounded-full bg-[#1B2A4A] text-white font-mono text-[10px] font-bold uppercase tracking-wider border border-[#F0A030]/60">
+                      Priority Order
+                    </span>
+                    <span className="text-xs text-white/90">
+                      · {prioritizedDevices.length} Prioritized
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold text-white">Order Your Devices</h3>
+                  <p className="text-xs text-white/90 max-w-xl mt-0.5">
+                    The first device gets priority 1, the second gets priority 2, and so on. Devices left out are cleared and come last.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('manage-devices')}
+                  className="px-3.5 py-2 bg-[#1B2A4A] hover:bg-white text-white hover:text-[#3D1152] border border-white/25 font-bold text-xs rounded-xl transition-all cursor-pointer whitespace-nowrap self-start sm:self-auto"
+                >
+                  Back to Devices
+                </button>
+              </div>
+
+              {priorityError && (
+                <div className="p-3.5 bg-white border-2 border-[#F4364A] rounded-xl text-xs text-[#222222] flex items-start gap-2.5 font-semibold">
+                  <AlertCircle className="w-4 h-4 text-[#F4364A] shrink-0 mt-0.5" />
+                  <span>{priorityError}</span>
+                </div>
+              )}
+
+              {prioritySuccess && (
+                <div className="p-3.5 bg-white border border-[#3D1152] rounded-xl text-xs text-[#222222] flex items-start gap-2.5 font-semibold">
+                  <CheckCircle2 className="w-4 h-4 text-[#3D1152] shrink-0 mt-0.5" />
+                  <span>{prioritySuccess}</span>
+                </div>
+              )}
+
+              {accountDevices.length === 0 ? (
+                <div className="p-6 bg-white rounded-2xl border border-[#D4D4D4] text-center space-y-2">
+                  <ArrowUpDown className="w-8 h-8 text-[#3D1152] mx-auto" />
+                  <h4 className="text-sm font-bold text-[#1B2A4A]">No devices to order yet</h4>
+                  <p className="text-xs text-[#555555] max-w-md mx-auto">
+                    Sign in on a device on MAPOLY WiFi or add one under Manage Devices before setting device priority.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="bg-white border border-[#D4D4D4] rounded-2xl p-4 sm:p-5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E5E5E5]">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-[#1B2A4A]">
+                        Priority Order ({prioritizedDevices.length})
+                      </h4>
+                      <span className="text-[11px] text-[#555555]">
+                        Position #1 receives plan slots first
+                      </span>
+                    </div>
+
+                    {prioritizedDevices.length === 0 ? (
+                      <div className="p-4 bg-[#F2F2F2] border border-[#D4D4D4] rounded-xl text-xs text-[#555555]">
+                        No devices selected in the priority order. Saving now clears priority on all devices.
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {prioritizedDevices.map((device, index) => (
+                          <div
+                            key={device.backendId}
+                            className="p-3.5 bg-[#F2F2F2]/70 border border-[#D4D4D4] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="w-8 h-8 rounded-lg bg-[#3D1152] text-white font-mono font-extrabold text-xs flex items-center justify-center shrink-0">
+                                #{index + 1}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-bold text-[#1B2A4A] truncate">
+                                    {device.name}
+                                  </span>
+                                  {device.isCurrentDevice && (
+                                    <span className="px-2 py-0.5 rounded-full bg-white text-[#3D1152] border border-[#3D1152]/30 text-[10px] font-bold">
+                                      Current
+                                    </span>
+                                  )}
+                                  {typeof device.priority === 'number' && (
+                                    <span className="px-2 py-0.5 rounded-full bg-[#F0A030]/25 text-[#1B2A4A] text-[10px] font-bold">
+                                      Saved: #{device.priority}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] font-mono text-[#555555] break-all">
+                                  {device.macAddress}
+                                  {device.boundPlan && device.boundPlan !== 'No Active Plan'
+                                    ? ` · ${device.boundPlan}`
+                                    : ''}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto shrink-0">
+                              <button
+                                type="button"
+                                disabled={index === 0 || isSavingPriority}
+                                onClick={() => handleMovePriority(device.backendId, 'up')}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white hover:bg-[#3D1152] text-[#1B2A4A] hover:text-white border border-[#CCCCCC] rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                aria-label={`Move ${device.name} up`}
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                                <span>Up</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={index === prioritizedDevices.length - 1 || isSavingPriority}
+                                onClick={() => handleMovePriority(device.backendId, 'down')}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white hover:bg-[#3D1152] text-[#1B2A4A] hover:text-white border border-[#CCCCCC] rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                aria-label={`Move ${device.name} down`}
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                                <span>Down</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSavingPriority}
+                                onClick={() => handleExcludeFromPriority(device.backendId)}
+                                className="px-2.5 py-1.5 bg-white hover:bg-[#E5E5E5] text-[#555555] hover:text-[#222222] border border-[#CCCCCC] rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40"
+                                title="Clear priority for this device"
+                              >
+                                Clear
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {unprioritizedDevices.length > 0 && (
+                    <div className="bg-white border border-[#D4D4D4] rounded-2xl p-4 sm:p-5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E5E5E5]">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-[#555555]">
+                          Unprioritized Devices ({unprioritizedDevices.length})
+                        </h4>
+                        <span className="text-[11px] text-[#555555]">
+                          Priority cleared (comes last)
+                        </span>
+                      </div>
+
+                      <div className="space-y-2">
+                        {unprioritizedDevices.map((device) => (
+                          <div
+                            key={device.backendId}
+                            className="p-3 bg-[#F2F2F2]/50 border border-[#D4D4D4] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <span className="text-xs font-bold text-[#1B2A4A] block truncate">
+                                {device.name}
+                              </span>
+                              <span className="text-[11px] font-mono text-[#555555] break-all block">
+                                {device.macAddress}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={isSavingPriority}
+                              onClick={() => handleIncludeInPriority(device.backendId)}
+                              className="px-3 py-1.5 bg-[#1B2A4A] hover:bg-[#3D1152] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-50"
+                            >
+                              Add to priority
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2.5">
+                    <button
+                      type="button"
+                      disabled={isSavingPriority}
+                      onClick={() => {
+                        setPriorityError(null);
+                        setPrioritySuccess(null);
+                        setPriorityOrderIds(
+                          computeInitialPriorityOrder(session.linkedDevices || [])
+                        );
+                      }}
+                      className="px-4 py-2.5 bg-white hover:bg-[#F2F2F2] text-[#1B2A4A] border border-[#CCCCCC] font-bold text-xs rounded-xl cursor-pointer disabled:opacity-50"
+                    >
+                      Reset
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSavingPriority}
+                      onClick={handleSaveDevicePriority}
+                      className="px-5 py-2.5 bg-[#F0A030] hover:bg-[#3D1152] text-[#222222] hover:text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>{isSavingPriority ? 'Saving Order...' : 'Save Priority'}</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()}
 
         {/* ========================================================================= */}
         {/* TAB 3: BUY PLAN - AUTOMATICALLY APPLIES TO CURRENT LOGGED-IN DEVICE */}

@@ -62,6 +62,7 @@ export interface DeviceOut {
   auto_renew: boolean;
   status: string;
   last_seen?: string | null;
+  priority: number | null;
 }
 
 export interface MeResponse {
@@ -357,6 +358,13 @@ export function apiDeleteDevice(deviceId: number): Promise<MessageResponse> {
   });
 }
 
+export function apiSetDevicePriority(deviceIds: number[]): Promise<MessageResponse> {
+  return apiRequest<MessageResponse>('/api/devices/priority', {
+    method: 'PUT',
+    body: JSON.stringify({ device_ids: deviceIds }),
+  });
+}
+
 export function apiListPlans(): Promise<PlanOut[]> {
   return apiRequest<PlanOut[]>('/api/plans', {
     method: 'GET',
@@ -525,6 +533,7 @@ export function mapDeviceOutToLinkedDevice(
     boundAt: 'Registered',
     status: d.status === 'active' || days > 0 ? 'active' : 'idle',
     lastSeen: d.last_seen || undefined,
+    priority: typeof d.priority === 'number' ? d.priority : null,
   };
 }
 
@@ -543,9 +552,13 @@ export function mapMeToSession(
   const capturedMac = capturedDevice.isRouterCaptured ? capturedDevice.macAddress : '';
   const capturedIp = capturedDevice.isRouterCaptured ? capturedDevice.ipAddress : '';
 
-  const devices: LinkedDevice[] = (me.devices || []).map((d) =>
-    mapDeviceOutToLinkedDevice(d, capturedMac, capturedIp)
-  );
+  const devices: LinkedDevice[] = (me.devices || [])
+    .map((d) => mapDeviceOutToLinkedDevice(d, capturedMac, capturedIp))
+    .sort((a, b) => {
+      const pa = typeof a.priority === 'number' ? a.priority : Number.MAX_SAFE_INTEGER;
+      const pb = typeof b.priority === 'number' ? b.priority : Number.MAX_SAFE_INTEGER;
+      return pa - pb;
+    });
 
   const currentDevice = capturedMac
     ? devices.find((d) => d.isCurrentDevice)

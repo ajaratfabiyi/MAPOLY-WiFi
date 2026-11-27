@@ -15,6 +15,7 @@ import {
   Loader2,
   Lock,
   Megaphone,
+  Plus,
   Radio,
   RefreshCw,
   ShieldBan,
@@ -36,6 +37,7 @@ import {
   apiAdminCreateAdmin,
   apiAdminCreateAnnouncement,
   apiAdminCreateBlock,
+  apiAdminCreatePlan,
   apiAdminDeleteBlock,
   apiAdminGetOnlineNetwork,
   apiAdminGetPointsSummary,
@@ -1002,6 +1004,7 @@ interface PlanDraft {
   speed_limit_mbps: string;
   points_award: string;
   points_cost: string;
+  device_count: string;
   on_sale: boolean;
 }
 
@@ -1012,6 +1015,19 @@ export const AdminPlansSection: React.FC = () => {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  // Create plan form state
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [creatingPlan, setCreatingPlan] = useState(false);
+  const [newPlanId, setNewPlanId] = useState('');
+  const [newTitle, setNewTitle] = useState('');
+  const [newDurationHours, setNewDurationHours] = useState('24');
+  const [newPriceNaira, setNewPriceNaira] = useState('');
+  const [newDeviceCount, setNewDeviceCount] = useState('1');
+  const [newSpeedLimit, setNewSpeedLimit] = useState('');
+  const [newPointsAward, setNewPointsAward] = useState('0');
+  const [newPointsCost, setNewPointsCost] = useState('');
+  const [newIsActive, setNewIsActive] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1028,6 +1044,7 @@ export const AdminPlansSection: React.FC = () => {
             p.speed_limit_mbps === null ? '' : String(p.speed_limit_mbps),
           points_award: String(p.points_award),
           points_cost: p.points_cost === null ? '' : String(p.points_cost),
+          device_count: String(p.device_count >= 1 ? p.device_count : 1),
           on_sale: p.on_sale,
         };
       }
@@ -1042,6 +1059,85 @@ export const AdminPlansSection: React.FC = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  const handleCreatePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    const idTrimmed = newPlanId.trim();
+    const titleTrimmed = newTitle.trim();
+    const durationNum = Number(newDurationHours);
+    const priceNum = Number(newPriceNaira);
+    const deviceCountNum = Number(newDeviceCount);
+    const pointsAwardNum = newPointsAward.trim() === '' ? 0 : Number(newPointsAward);
+    const speedNum = newSpeedLimit.trim() === '' ? null : Number(newSpeedLimit);
+    const pointsCostNum = newPointsCost.trim() === '' ? null : Number(newPointsCost);
+
+    if (!/^[a-z][a-z0-9_]{2,29}$/.test(idTrimmed)) {
+      setError('Plan ID must be 3–30 characters: start with a lowercase letter, using lowercase letters, numbers, or underscores.');
+      return;
+    }
+    if (titleTrimmed.length < 2 || titleTrimmed.length > 100) {
+      setError('Title must be 2–100 characters.');
+      return;
+    }
+    if (!Number.isInteger(durationNum) || durationNum < 1 || durationNum > 8784) {
+      setError('Duration must be a whole number of hours (1–8784).');
+      return;
+    }
+    if (newPriceNaira.trim() === '' || !Number.isFinite(priceNum) || priceNum < 0) {
+      setError('Price must be a valid non-negative number.');
+      return;
+    }
+    if (!Number.isInteger(deviceCountNum) || deviceCountNum < 1 || deviceCountNum > 50) {
+      setError('Devices covered must be a whole number between 1 and 50.');
+      return;
+    }
+    if (!Number.isInteger(pointsAwardNum) || pointsAwardNum < 0) {
+      setError('Points earned must be a non-negative whole number.');
+      return;
+    }
+    if (speedNum !== null && (!Number.isInteger(speedNum) || speedNum < 1 || speedNum > 10000)) {
+      setError('Speed limit must be a positive whole number or blank.');
+      return;
+    }
+    if (pointsCostNum !== null && (!Number.isInteger(pointsCostNum) || pointsCostNum < 0)) {
+      setError('Points to buy must be a non-negative whole number or blank.');
+      return;
+    }
+
+    setCreatingPlan(true);
+    try {
+      await apiAdminCreatePlan({
+        id: idTrimmed,
+        title: titleTrimmed,
+        duration_hours: durationNum,
+        price_kobo: Math.round(priceNum * 100),
+        speed_limit_mbps: speedNum,
+        points_award: pointsAwardNum,
+        points_cost: pointsCostNum,
+        device_count: deviceCountNum,
+        is_active: newIsActive,
+      });
+      setSuccess(`Created plan "${titleTrimmed}".`);
+      setNewPlanId('');
+      setNewTitle('');
+      setNewDurationHours('24');
+      setNewPriceNaira('');
+      setNewDeviceCount('1');
+      setNewSpeedLimit('');
+      setNewPointsAward('0');
+      setNewPointsCost('');
+      setNewIsActive(true);
+      setShowCreateForm(false);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create plan.');
+    } finally {
+      setCreatingPlan(false);
+    }
+  };
 
   const handleSavePlan = async (plan: AdminPlanItem) => {
     const draft = drafts[plan.id];
@@ -1062,9 +1158,14 @@ export const AdminPlansSection: React.FC = () => {
       setError(`Points earned cannot be empty for ${trimmedTitle}.`);
       return;
     }
+    if (draft.device_count.trim() === '') {
+      setError(`Devices covered cannot be empty for ${trimmedTitle}.`);
+      return;
+    }
 
     const priceNum = Number(draft.price_naira);
     const pointsAwardNum = Number(draft.points_award);
+    const deviceCountNum = Number(draft.device_count);
     const speedNum =
       draft.speed_limit_mbps.trim() === '' ? null : Number(draft.speed_limit_mbps);
     const pointsCostNum =
@@ -1072,6 +1173,10 @@ export const AdminPlansSection: React.FC = () => {
 
     if (!Number.isFinite(priceNum) || priceNum < 0) {
       setError('Price must be a valid non-negative number.');
+      return;
+    }
+    if (!Number.isInteger(deviceCountNum) || deviceCountNum < 1 || deviceCountNum > 50) {
+      setError('Devices covered must be a whole number between 1 and 50.');
       return;
     }
     if (!Number.isInteger(pointsAwardNum) || pointsAwardNum < 0) {
@@ -1089,10 +1194,11 @@ export const AdminPlansSection: React.FC = () => {
 
     const patchPayload: Record<string, string | number | boolean | null> = {};
     if (trimmedTitle !== plan.title) patchPayload.title = trimmedTitle;
-    if (priceNum !== plan.price_naira) patchPayload.price_naira = priceNum;
+    if (priceNum !== plan.price_naira) patchPayload.price_kobo = Math.round(priceNum * 100);
     if (speedNum !== plan.speed_limit_mbps) patchPayload.speed_limit_mbps = speedNum;
     if (pointsAwardNum !== plan.points_award) patchPayload.points_award = pointsAwardNum;
     if (pointsCostNum !== plan.points_cost) patchPayload.points_cost = pointsCostNum;
+    if (deviceCountNum !== plan.device_count) patchPayload.device_count = deviceCountNum;
     if (draft.on_sale !== plan.on_sale) {
       patchPayload[plan.saleFieldKey] = draft.on_sale;
     }
@@ -1116,15 +1222,28 @@ export const AdminPlansSection: React.FC = () => {
 
   return (
     <div className="space-y-5 min-w-0">
-      <div>
-        <h2 className="text-xl font-bold font-display text-[#1B2A4A] flex items-center gap-2">
-          <Layers className="w-5 h-5 text-[#3D1152]" />
-          Plans
-        </h2>
-        <p className="text-xs text-[#555555]">
-          Edit plan titles, pricing, speed limits, points rewards, and sale availability. Only
-          changed fields are saved.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold font-display text-[#1B2A4A] flex items-center gap-2">
+            <Layers className="w-5 h-5 text-[#3D1152]" />
+            Plans
+          </h2>
+          <p className="text-xs text-[#555555]">
+            Create plans or edit titles, pricing, devices covered, speed limits, points rewards, and sale availability.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setShowCreateForm((prev) => !prev);
+            setError(null);
+          }}
+          className="px-4 py-2 bg-[#F0A030] hover:bg-[#3D1152] text-[#222222] hover:text-white text-xs font-bold rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          <span>{showCreateForm ? 'Cancel New Plan' : 'Create Plan'}</span>
+        </button>
       </div>
 
       {error && (
@@ -1140,13 +1259,346 @@ export const AdminPlansSection: React.FC = () => {
         </div>
       )}
 
-      <div className="bg-white border border-[#D4D4D4] rounded-xl overflow-hidden">
+      {showCreateForm && (
+        <form
+          onSubmit={handleCreatePlan}
+          className="bg-white border border-[#D4D4D4] rounded-xl p-4 sm:p-5 space-y-4"
+        >
+          <div className="flex items-center justify-between pb-2 border-b border-[#E5E5E5]">
+            <h3 className="text-sm font-bold text-[#1B2A4A]">Create New Plan</h3>
+            <span className="text-[11px] text-[#555555]">ID cannot be changed later</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div>
+              <label
+                htmlFor="new-plan-id"
+                className="block font-bold text-[#1B2A4A] mb-1"
+              >
+                Plan ID
+              </label>
+              <input
+                id="new-plan-id"
+                type="text"
+                required
+                value={newPlanId}
+                onChange={(e) => setNewPlanId(e.target.value)}
+                placeholder="e.g. family_week"
+                className="w-full px-3 py-2 bg-white border border-[#CCCCCC] rounded-lg font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-plan-title"
+                className="block font-bold text-[#1B2A4A] mb-1"
+              >
+                Title
+              </label>
+              <input
+                id="new-plan-title"
+                type="text"
+                required
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="e.g. Family Weekly"
+                className="w-full px-3 py-2 bg-white border border-[#CCCCCC] rounded-lg text-xs"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-plan-duration"
+                className="block font-bold text-[#1B2A4A] mb-1"
+              >
+                Duration (Hours)
+              </label>
+              <input
+                id="new-plan-duration"
+                type="number"
+                min={1}
+                max={8784}
+                required
+                value={newDurationHours}
+                onChange={(e) => setNewDurationHours(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-[#CCCCCC] rounded-lg font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-plan-price"
+                className="block font-bold text-[#1B2A4A] mb-1"
+              >
+                Price (₦)
+              </label>
+              <input
+                id="new-plan-price"
+                type="number"
+                min={0}
+                required
+                value={newPriceNaira}
+                onChange={(e) => setNewPriceNaira(e.target.value)}
+                placeholder="e.g. 2500"
+                className="w-full px-3 py-2 bg-white border border-[#CCCCCC] rounded-lg font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-plan-device-count"
+                className="block font-bold text-[#1B2A4A] mb-1"
+              >
+                Devices covered
+              </label>
+              <input
+                id="new-plan-device-count"
+                type="number"
+                min={1}
+                max={50}
+                required
+                value={newDeviceCount}
+                onChange={(e) => setNewDeviceCount(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-[#CCCCCC] rounded-lg font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-plan-speed"
+                className="block font-bold text-[#1B2A4A] mb-1"
+              >
+                Speed (Mbps)
+              </label>
+              <input
+                id="new-plan-speed"
+                type="number"
+                min={1}
+                max={10000}
+                value={newSpeedLimit}
+                onChange={(e) => setNewSpeedLimit(e.target.value)}
+                placeholder="Unlimited"
+                className="w-full px-3 py-2 bg-white border border-[#CCCCCC] rounded-lg font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-plan-points-award"
+                className="block font-bold text-[#1B2A4A] mb-1"
+              >
+                Points Earned
+              </label>
+              <input
+                id="new-plan-points-award"
+                type="number"
+                min={0}
+                value={newPointsAward}
+                onChange={(e) => setNewPointsAward(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-[#CCCCCC] rounded-lg font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-plan-points-cost"
+                className="block font-bold text-[#1B2A4A] mb-1"
+              >
+                Points to Buy
+              </label>
+              <input
+                id="new-plan-points-cost"
+                type="number"
+                min={0}
+                value={newPointsCost}
+                onChange={(e) => setNewPointsCost(e.target.value)}
+                placeholder="Cash only"
+                className="w-full px-3 py-2 bg-white border border-[#CCCCCC] rounded-lg font-mono text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#1B2A4A] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={newIsActive}
+                onChange={(e) => setNewIsActive(e.target.checked)}
+              />
+              <span>On Sale (active on storefront)</span>
+            </label>
+
+            <button
+              type="submit"
+              disabled={creatingPlan}
+              className="px-4 py-2 bg-[#3D1152] hover:bg-[#1B2A4A] text-white text-xs font-bold rounded-lg cursor-pointer disabled:opacity-50"
+            >
+              {creatingPlan ? 'Creating...' : 'Create Plan'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Mobile Cards (< sm) */}
+      <div className="sm:hidden space-y-3">
+        {loading ? (
+          <div className="bg-white border border-[#D4D4D4] rounded-xl py-8 text-center text-xs text-[#555555]">
+            Loading plans...
+          </div>
+        ) : (
+          plans.map((p) => {
+            const d = drafts[p.id];
+            if (!d) return null;
+            return (
+              <div
+                key={p.id}
+                className="bg-white border border-[#D4D4D4] rounded-xl p-4 space-y-3 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E5E5E5]">
+                  <span className="font-mono font-bold text-[#3D1152]">{p.id}</span>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-[#1B2A4A]">
+                    <input
+                      type="checkbox"
+                      checked={d.on_sale}
+                      onChange={(e) =>
+                        setDrafts((prev) => ({
+                          ...prev,
+                          [p.id]: { ...d, on_sale: e.target.checked },
+                        }))
+                      }
+                    />
+                    <span>On Sale: {d.on_sale ? 'Yes' : 'No'}</span>
+                  </label>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-[#1B2A4A] mb-1">Title</label>
+                  <input
+                    type="text"
+                    value={d.title}
+                    onChange={(e) =>
+                      setDrafts((prev) => ({
+                        ...prev,
+                        [p.id]: { ...d, title: e.target.value },
+                      }))
+                    }
+                    className="w-full px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-bold text-[#1B2A4A] mb-1">Price (₦)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={d.price_naira}
+                      onChange={(e) =>
+                        setDrafts((prev) => ({
+                          ...prev,
+                          [p.id]: { ...d, price_naira: e.target.value },
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-[#1B2A4A] mb-1">
+                      Devices covered
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={d.device_count}
+                      onChange={(e) =>
+                        setDrafts((prev) => ({
+                          ...prev,
+                          [p.id]: { ...d, device_count: e.target.value },
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-[#1B2A4A] mb-1">
+                      Speed (Mbps)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={d.speed_limit_mbps}
+                      placeholder="Unlimited"
+                      onChange={(e) =>
+                        setDrafts((prev) => ({
+                          ...prev,
+                          [p.id]: { ...d, speed_limit_mbps: e.target.value },
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-[#1B2A4A] mb-1">
+                      Points Earned
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={d.points_award}
+                      onChange={(e) =>
+                        setDrafts((prev) => ({
+                          ...prev,
+                          [p.id]: { ...d, points_award: e.target.value },
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-[#1B2A4A] mb-1">
+                    Points to Buy
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={d.points_cost}
+                    placeholder="Cash only"
+                    onChange={(e) =>
+                      setDrafts((prev) => ({
+                        ...prev,
+                        [p.id]: { ...d, points_cost: e.target.value },
+                      }))
+                    }
+                    className="w-full px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs font-mono"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={savingId === p.id}
+                  onClick={() => handleSavePlan(p)}
+                  className="w-full px-3 py-2 bg-[#3D1152] hover:bg-[#1B2A4A] text-white font-bold rounded-lg cursor-pointer disabled:opacity-50"
+                >
+                  {savingId === p.id ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Tablet / Desktop Table (>= sm) */}
+      <div className="hidden sm:block bg-white border border-[#D4D4D4] rounded-xl overflow-hidden">
         <div className="w-full overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs min-w-[820px]">
+          <table className="w-full text-left border-collapse text-xs min-w-[920px]">
             <thead>
               <tr className="bg-[#F2F2F2] border-b border-[#D4D4D4] text-[#1B2A4A] font-bold">
                 <th className="py-3 px-3">Title</th>
                 <th className="py-3 px-3">Price (₦)</th>
+                <th className="py-3 px-3">Devices covered</th>
                 <th className="py-3 px-3">Speed (Mbps)</th>
                 <th className="py-3 px-3">Points Earned</th>
                 <th className="py-3 px-3">Points to Buy</th>
@@ -1157,7 +1609,7 @@ export const AdminPlansSection: React.FC = () => {
             <tbody className="divide-y divide-[#E5E5E5]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#555555]">
+                  <td colSpan={8} className="py-8 text-center text-[#555555]">
                     Loading plans...
                   </td>
                 </tr>
@@ -1171,6 +1623,7 @@ export const AdminPlansSection: React.FC = () => {
                         <input
                           type="text"
                           value={d.title}
+                          aria-label={`Title for ${p.title}`}
                           onChange={(e) =>
                             setDrafts((prev) => ({
                               ...prev,
@@ -1185,6 +1638,7 @@ export const AdminPlansSection: React.FC = () => {
                           type="number"
                           min={0}
                           value={d.price_naira}
+                          aria-label={`Price for ${p.title}`}
                           onChange={(e) =>
                             setDrafts((prev) => ({
                               ...prev,
@@ -1198,8 +1652,25 @@ export const AdminPlansSection: React.FC = () => {
                         <input
                           type="number"
                           min={1}
+                          max={50}
+                          value={d.device_count}
+                          aria-label={`Devices covered for ${p.title}`}
+                          onChange={(e) =>
+                            setDrafts((prev) => ({
+                              ...prev,
+                              [p.id]: { ...d, device_count: e.target.value },
+                            }))
+                          }
+                          className="w-20 px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs font-mono"
+                        />
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <input
+                          type="number"
+                          min={1}
                           value={d.speed_limit_mbps}
                           placeholder="Unlimited"
+                          aria-label={`Speed limit for ${p.title}`}
                           onChange={(e) =>
                             setDrafts((prev) => ({
                               ...prev,
@@ -1214,6 +1685,7 @@ export const AdminPlansSection: React.FC = () => {
                           type="number"
                           min={0}
                           value={d.points_award}
+                          aria-label={`Points earned for ${p.title}`}
                           onChange={(e) =>
                             setDrafts((prev) => ({
                               ...prev,
@@ -1229,6 +1701,7 @@ export const AdminPlansSection: React.FC = () => {
                           min={1}
                           value={d.points_cost}
                           placeholder="Cash only"
+                          aria-label={`Points to buy ${p.title}`}
                           onChange={(e) =>
                             setDrafts((prev) => ({
                               ...prev,

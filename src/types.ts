@@ -14,6 +14,7 @@ export interface LinkedDevice {
   boundAt: string;
   status: 'active' | 'idle' | 'offline';
   lastSeen?: string;
+  priority: number | null;
 }
 
 export interface UserSession {

@@ -109,7 +109,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     : '';
   const activeBindingDeviceName = hasChosenDevice
     ? targetDeviceName || currentLoginDevice?.name || 'Current Device'
-    : 'Account plan';
+    : 'Account-wide plan';
 
   const verifyReference = async (reference: string) => {
     setErrorMessage(null);

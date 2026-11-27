@@ -115,8 +115,21 @@ export interface AdminPlanItem {
   speed_limit_mbps: number | null;
   points_award: number;
   points_cost: number | null;
+  device_count: number;
   on_sale: boolean;
   saleFieldKey: 'popular' | 'on_sale' | 'is_active';
+}
+
+export interface AdminCreatePlanPayload {
+  id: string;
+  title: string;
+  duration_hours: number;
+  price_kobo: number;
+  speed_limit_mbps?: number | null;
+  points_award?: number;
+  points_cost?: number | null;
+  device_count: number;
+  is_active?: boolean;
 }
 
 export interface AdminAnnouncementItem {
@@ -552,9 +565,22 @@ export async function apiAdminListPlans(): Promise<AdminPlanItem[]> {
         p.points_cost === null || p.points_cost === undefined
           ? null
           : Number(p.points_cost),
+      device_count:
+        typeof p.device_count === 'number' && p.device_count >= 1
+          ? Math.floor(p.device_count)
+          : 1,
       on_sale: onSale,
       saleFieldKey,
     };
+  });
+}
+
+export function apiAdminCreatePlan(
+  payload: AdminCreatePlanPayload
+): Promise<any> {
+  return apiRequest('/api/admin/plans', {
+    method: 'POST',
+    body: JSON.stringify(payload),
   });
 }
 

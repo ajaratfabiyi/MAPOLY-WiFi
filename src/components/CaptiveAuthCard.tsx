@@ -368,6 +368,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               boundPlan: 'Weekly Unlimited Campus Pass',
               boundAt: 'Today',
               status: 'active',
+              priority: null,
             },
           ],
         };
