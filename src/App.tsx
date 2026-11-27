@@ -350,7 +350,20 @@ export default function App() {
                     initialTab={dashboardTab}
                   />
                 ) : (
-                  <CaptiveAuthCard onLoginSuccess={handleLoginSuccess} />
+                  <CaptiveAuthCard
+                    initialAuthMode={
+                      pathname === '/register' || pathname === '/signup' ? 'signup' : 'login'
+                    }
+                    onAuthModeChange={(mode) => {
+                      const targetPath = mode === 'signup' ? '/register' : '/';
+                      if (normalizePathname(window.location.pathname) !== targetPath) {
+                        const search = window.location.search || '';
+                        window.history.pushState({}, '', `${targetPath}${search}`);
+                        setPathname(targetPath);
+                      }
+                    }}
+                    onLoginSuccess={handleLoginSuccess}
+                  />
                 )}
               </div>
             </div>

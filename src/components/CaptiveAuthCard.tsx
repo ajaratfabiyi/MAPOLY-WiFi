@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Wifi,
   Lock,
@@ -36,6 +36,8 @@ import { BrandLogo } from './BrandLogo';
 import { apiGetMe, apiLogin, apiLogout, apiRegister, mapMeToSession } from '../lib/api';
 
 interface CaptiveAuthCardProps {
+  initialAuthMode?: 'login' | 'signup' | 'voucher';
+  onAuthModeChange?: (mode: 'login' | 'signup' | 'voucher') => void;
   onLoginSuccess: (
     session: UserSession,
     targetTab?: 'overview' | 'manage-devices' | 'buy-plan' | 'profile' | 'settings'
@@ -43,6 +45,8 @@ interface CaptiveAuthCardProps {
 }
 
 export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
+  initialAuthMode = 'login',
+  onAuthModeChange,
   onLoginSuccess,
 }) => {
   // Device Hardware MAC Info
@@ -50,7 +54,16 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
   const [showMacModal, setShowMacModal] = useState(false);
 
   // Mode: 'login' | 'signup' | 'voucher'
-  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'voucher'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'voucher'>(initialAuthMode);
+
+  useEffect(() => {
+    setAuthMode(initialAuthMode);
+  }, [initialAuthMode]);
+
+  const switchAuthMode = (mode: 'login' | 'signup' | 'voucher') => {
+    setAuthMode(mode);
+    onAuthModeChange?.(mode);
+  };
 
   // Login form state
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -227,7 +240,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
       setRegPassword('');
       setRegConfirmPassword('');
       setRegMac('');
-      setAuthMode('login');
+      switchAuthMode('login');
       setLoginIdentifier(email);
       setLoginPassword('');
       setErrorMessage(null);
@@ -533,7 +546,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setAuthMode('signup');
+                    switchAuthMode('signup');
                     setErrorMessage(null);
                     setSuccessMessage(null);
                   }}
@@ -869,7 +882,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setAuthMode('login');
+                    switchAuthMode('login');
                     setErrorMessage(null);
                     setSuccessMessage(null);
                   }}
@@ -947,7 +960,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setAuthMode('login');
+                    switchAuthMode('login');
                     setErrorMessage(null);
                   }}
                   className="font-bold text-[#1B2A4A] hover:text-[#3D1152] hover:underline cursor-pointer"
