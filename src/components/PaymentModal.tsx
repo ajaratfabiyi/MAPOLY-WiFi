@@ -88,18 +88,28 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const hasEnoughPoints = canPayWithPoints && userPoints >= pointsCost;
   const pointsShortfall = canPayWithPoints ? Math.max(0, pointsCost - userPoints) : 0;
 
+  const currentLoginDevice =
+    currentSession.linkedDevices.find(
+      (d) =>
+        d.isCurrentDevice ||
+        (Boolean(currentSession.macAddress) &&
+          d.macAddress.toUpperCase() === currentSession.macAddress.toUpperCase())
+    ) || null;
+
   const resolvedDeviceId: number | null =
     typeof targetDeviceBackendId === 'number'
       ? targetDeviceBackendId
       : targetDeviceId && /^\d+$/.test(targetDeviceId)
         ? Number(targetDeviceId)
-        : null;
+        : currentLoginDevice?.backendId ?? null;
 
   const hasChosenDevice = resolvedDeviceId !== null;
-  const activeBindingMac = hasChosenDevice ? targetDeviceMac || '' : '';
+  const activeBindingMac = hasChosenDevice
+    ? targetDeviceMac || currentLoginDevice?.macAddress || ''
+    : '';
   const activeBindingDeviceName = hasChosenDevice
-    ? targetDeviceName || 'Selected Device'
-    : 'No specific device (optional)';
+    ? targetDeviceName || currentLoginDevice?.name || 'Current Device'
+    : 'Account plan';
 
   const verifyReference = async (reference: string) => {
     setErrorMessage(null);

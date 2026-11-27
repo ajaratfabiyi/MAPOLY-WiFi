@@ -1715,23 +1715,35 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         )}
 
         {/* ========================================================================= */}
-        {/* TAB 3: BUY PLAN - STOREFRONT WITH OPTIONAL DEVICE SELECTOR */}
+        {/* TAB 3: BUY PLAN - AUTOMATICALLY APPLIES TO CURRENT LOGGED-IN DEVICE */}
         {/* ========================================================================= */}
-        {activeTab === 'buy-plan' && canBuyPlans && (
+        {activeTab === 'buy-plan' && canBuyPlans && (() => {
+          const currentLoginDevice =
+            session.linkedDevices.find(
+              (d) =>
+                d.isCurrentDevice ||
+                (Boolean(session.macAddress) &&
+                  d.macAddress.toUpperCase() === session.macAddress.toUpperCase())
+            ) || null;
+          const activeDisplayDevice = selectedTargetDevice || currentLoginDevice;
+
+          return (
           <div className="space-y-6">
-            {/* Optional Device Selector */}
-            <div className="p-4 sm:p-5 bg-white border border-[#D4D4D4] rounded-2xl space-y-3 shadow-xs">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#3D1152] text-white flex items-center justify-center shrink-0">
-                    <Laptop className="w-4 h-4" />
+            {(activeDisplayDevice || session.macAddress) && (
+              <div className="p-4 bg-[#F2F2F2] border border-[#D4D4D4] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#3D1152] text-white flex items-center justify-center shrink-0">
+                    <Smartphone className="w-5 h-5" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h4 className="text-sm font-bold text-[#1B2A4A]">
-                      Select Device (Optional)
+                      {activeDisplayDevice?.name || session.deviceName || 'Current Device'}
                     </h4>
-                    <p className="text-xs text-[#555555]">
-                      Choose a registered device or leave unselected to buy a plan for your account.
+                    <p className="text-xs text-[#222222] break-all">
+                      Purchases apply automatically to this logged-in device:{' '}
+                      <span className="font-mono font-extrabold text-[#1B2A4A]">
+                        {activeDisplayDevice?.macAddress || session.macAddress}
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -1739,7 +1751,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowMacModal(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1B2A4A] hover:bg-[#3D1152] text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer self-start sm:self-auto transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1B2A4A] hover:bg-[#3D1152] text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer self-start sm:self-auto transition-colors shrink-0"
                     title="Inspect how MAC address is captured"
                   >
                     <CheckCircle2 className="w-4 h-4 text-[#F0A030]" />
@@ -1747,34 +1759,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   </button>
                 )}
               </div>
-
-              <div>
-                <label
-                  htmlFor="buy-plan-device-select"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#1B2A4A] mb-1.5"
-                >
-                  Target Device (Optional)
-                </label>
-                <select
-                  id="buy-plan-device-select"
-                  value={selectedTargetDevice?.id || ''}
-                  onChange={(e) => {
-                    const found =
-                      session.linkedDevices.find((d) => d.id === e.target.value) || null;
-                    setSelectedTargetDevice(found);
-                  }}
-                  className="w-full px-3.5 py-2.5 bg-[#F2F2F2]/60 border border-[#CCCCCC] rounded-xl text-xs sm:text-sm font-semibold text-[#222222] focus:outline-none focus:ring-2 focus:ring-[#3D1152] focus:border-[#3D1152] cursor-pointer"
-                >
-                  <option value="">No specific device (buy for account)</option>
-                  {session.linkedDevices.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} ({d.macAddress})
-                      {d.isCurrentDevice ? ' — Current Device' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            )}
 
             {/* Points Balance Summary Strip */}
             <div className="p-3.5 sm:p-4 bg-white border border-[#D4D4D4] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
@@ -1913,7 +1898,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
         {/* ========================================================================= */}
         {/* TAB 4: PROFILE PAGE - USER PROFILE DETAILS & EDITING */}
@@ -2327,21 +2313,33 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           <span>Settings</span>
         </button>
       </nav>
-      <PaymentModal
-        isOpen={isPaymentModalOpen}
-        plan={selectedPlanForPayment}
-        initialMode={selectedPaymentMode}
-        currentSession={session}
-        targetDeviceId={selectedTargetDevice?.id}
-        targetDeviceBackendId={selectedTargetDevice?.backendId}
-        targetDeviceMac={selectedTargetDevice?.macAddress}
-        targetDeviceName={selectedTargetDevice?.name}
-        onClose={() => {
-          setIsPaymentModalOpen(false);
-          setSelectedTargetDevice(null);
-        }}
-        onPaymentSuccess={handlePaymentComplete}
-      />
+      {(() => {
+        const currentLoginDevice =
+          session.linkedDevices.find(
+            (d) =>
+              d.isCurrentDevice ||
+              (Boolean(session.macAddress) &&
+                d.macAddress.toUpperCase() === session.macAddress.toUpperCase())
+          ) || null;
+        const effectiveDevice = selectedTargetDevice || currentLoginDevice;
+        return (
+          <PaymentModal
+            isOpen={isPaymentModalOpen}
+            plan={selectedPlanForPayment}
+            initialMode={selectedPaymentMode}
+            currentSession={session}
+            targetDeviceId={effectiveDevice?.id}
+            targetDeviceBackendId={effectiveDevice?.backendId}
+            targetDeviceMac={effectiveDevice?.macAddress}
+            targetDeviceName={effectiveDevice?.name}
+            onClose={() => {
+              setIsPaymentModalOpen(false);
+              setSelectedTargetDevice(null);
+            }}
+            onPaymentSuccess={handlePaymentComplete}
+          />
+        );
+      })()}
 
       {/* Device Removal Confirmation Dialog */}
       {devicePendingRemoval && (

@@ -76,7 +76,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
   const [regUserType, setRegUserType] = useState<'student' | 'lecturer' | 'guest' | 'gated'>('student');
   const [regMatricNo, setRegMatricNo] = useState('');
   const [regEmail, setRegEmail] = useState('');
-  const [regMac, setRegMac] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
 
@@ -216,21 +215,22 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
     userType: 'student' | 'lecturer' | 'guest' | 'gated',
     email: string,
     password: string,
-    matricNo?: string,
-    optionalMac?: string
+    matricNo?: string
   ) => {
-    const cleanMac = (optionalMac || '').trim().toUpperCase();
+    const effectiveMac =
+      deviceInfo.isRouterCaptured && deviceInfo.macAddress
+        ? deviceInfo.macAddress.trim().toUpperCase()
+        : '';
+
     try {
       await apiRegister({
         user_type: userType,
         email,
         password,
-        ...(cleanMac
+        ...(effectiveMac
           ? {
-              mac: cleanMac,
-              ...(deviceInfo.isRouterCaptured && deviceInfo.ipAddress
-                ? { ip: deviceInfo.ipAddress }
-                : {}),
+              mac: effectiveMac,
+              ...(deviceInfo.ipAddress ? { ip: deviceInfo.ipAddress } : {}),
               ...(deviceInfo.deviceName ? { deviceName: deviceInfo.deviceName } : {}),
             }
           : {}),
@@ -239,13 +239,12 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
       setRegPassword('');
       setRegConfirmPassword('');
-      setRegMac('');
       switchAuthMode('login');
       setLoginIdentifier(email);
       setLoginPassword('');
       setErrorMessage(null);
       setSuccessMessage(
-        cleanMac
+        effectiveMac
           ? 'Device registered. Sign in to connect.'
           : 'Account created. Sign in on a device to connect it.'
       );
@@ -299,8 +298,7 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
       regUserType,
       regEmail.trim(),
       regPassword,
-      regUserType === 'student' ? regMatricNo.trim().toUpperCase() : undefined,
-      regMac
+      regUserType === 'student' ? regMatricNo.trim().toUpperCase() : undefined
     );
   };
 
@@ -717,41 +715,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               </div>
             )}
 
-
-            {/* OPTIONAL DEVICE MAC ADDRESS FIELD */}
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-[#1B2A4A]">
-                  Device MAC Address (Optional)
-                </label>
-                {deviceInfo.isRouterCaptured &&
-                  deviceInfo.macAddress &&
-                  regMac.trim().toUpperCase() !== deviceInfo.macAddress.toUpperCase() && (
-                    <button
-                      type="button"
-                      onClick={() => setRegMac(deviceInfo.macAddress)}
-                      className="text-[11px] font-bold text-[#3D1152] hover:underline cursor-pointer"
-                    >
-                      Use detected MAC ({deviceInfo.macAddress})
-                    </button>
-                  )}
-              </div>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#555555]">
-                  <Radio className="w-4 h-4" />
-                </div>
-                <input
-                  type="text"
-                  value={regMac}
-                  onChange={(e) => setRegMac(e.target.value)}
-                  placeholder="AA:BB:CC:DD:EE:FF (optional)"
-                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-[#CCCCCC] rounded-xl text-sm font-mono uppercase text-[#222222] placeholder:normal-case placeholder:font-sans placeholder:text-[#777777] focus:outline-none focus:ring-2 focus:ring-[#3D1152] focus:border-[#3D1152]"
-                />
-              </div>
-              <p className="text-[11px] text-[#555555] mt-1">
-                Optional. Leave blank to create your account first and sign in on a device later.
-              </p>
-            </div>
 
             {/* PASSWORD AND CONFIRM PASSWORD (WITH PREVIEW & 6-CHARACTER STRENGTH CHECK) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
