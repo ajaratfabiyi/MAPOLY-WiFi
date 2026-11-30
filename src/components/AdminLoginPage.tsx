@@ -157,6 +157,10 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
             >
               {isSubmitting ? 'Signing in...' : 'Sign in to Admin'}
             </button>
+
+            <p className="text-[11px] leading-relaxed text-[#555555] text-center">
+              By logging in, you agree to the collection and retention of your username and email address for account management, service delivery, and communication purposes in accordance with our Privacy Policy.
+            </p>
           </form>
 
           <div className="pt-4 border-t border-[#E2E2E2] flex items-center justify-between text-xs">

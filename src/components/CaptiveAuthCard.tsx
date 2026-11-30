@@ -538,6 +538,10 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </button>
 
+            <p className="text-[11px] leading-relaxed text-[#555555] text-center">
+              By logging in, you agree to the collection and retention of your username and email address for account management, service delivery, and communication purposes in accordance with our Privacy Policy.
+            </p>
+
             {/* Seamless Switch to Sign Up without page reload */}
             <div className="pt-4 border-t border-[#E2E2E2] text-center">
               <p className="text-xs text-[#222222]">
