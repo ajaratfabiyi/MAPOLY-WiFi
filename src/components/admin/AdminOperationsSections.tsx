@@ -39,6 +39,7 @@ import {
   apiAdminCreateBlock,
   apiAdminCreatePlan,
   apiAdminDeleteBlock,
+  apiAdminDeletePlan,
   apiAdminGetOnlineNetwork,
   apiAdminGetPointsSummary,
   apiAdminGetReportsSummary,
@@ -1000,6 +1001,7 @@ export const AdminPaymentsSection: React.FC = () => {
 // ============================================================================
 interface PlanDraft {
   title: string;
+  duration_hours: string;
   price_naira: string;
   speed_limit_mbps: string;
   points_award: string;
@@ -1013,6 +1015,8 @@ export const AdminPlansSection: React.FC = () => {
   const [drafts, setDrafts] = useState<Record<string, PlanDraft>>({});
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [planPendingDelete, setPlanPendingDelete] = useState<AdminPlanItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -1039,6 +1043,7 @@ export const AdminPlansSection: React.FC = () => {
       for (const p of list) {
         nextDrafts[p.id] = {
           title: p.title,
+          duration_hours: String(p.duration_hours),
           price_naira: String(p.price_naira),
           speed_limit_mbps:
             p.speed_limit_mbps === null ? '' : String(p.speed_limit_mbps),
@@ -1082,8 +1087,8 @@ export const AdminPlansSection: React.FC = () => {
       setError('Title must be 2–100 characters.');
       return;
     }
-    if (!Number.isInteger(durationNum) || durationNum < 1 || durationNum > 8784) {
-      setError('Duration must be a whole number of hours (1–8784).');
+    if (!Number.isInteger(durationNum) || durationNum < 1 || durationNum > 8760) {
+      setError('Duration must be a whole number of hours (1 to 8760).');
       return;
     }
     if (newPriceNaira.trim() === '' || !Number.isFinite(priceNum) || priceNum < 0) {
@@ -1150,6 +1155,10 @@ export const AdminPlansSection: React.FC = () => {
       setError(`Title cannot be empty for plan ${plan.id}.`);
       return;
     }
+    if (draft.duration_hours.trim() === '') {
+      setError(`Duration cannot be empty for ${trimmedTitle}.`);
+      return;
+    }
     if (draft.price_naira.trim() === '') {
       setError(`Price cannot be empty for ${trimmedTitle}.`);
       return;
@@ -1163,6 +1172,7 @@ export const AdminPlansSection: React.FC = () => {
       return;
     }
 
+    const durationNum = Number(draft.duration_hours);
     const priceNum = Number(draft.price_naira);
     const pointsAwardNum = Number(draft.points_award);
     const deviceCountNum = Number(draft.device_count);
@@ -1171,6 +1181,10 @@ export const AdminPlansSection: React.FC = () => {
     const pointsCostNum =
       draft.points_cost.trim() === '' ? null : Number(draft.points_cost);
 
+    if (!Number.isInteger(durationNum) || durationNum < 1 || durationNum > 8760) {
+      setError('Duration must be a whole number of hours (1 to 8760).');
+      return;
+    }
     if (!Number.isFinite(priceNum) || priceNum < 0) {
       setError('Price must be a valid non-negative number.');
       return;
@@ -1194,6 +1208,7 @@ export const AdminPlansSection: React.FC = () => {
 
     const patchPayload: Record<string, string | number | boolean | null> = {};
     if (trimmedTitle !== plan.title) patchPayload.title = trimmedTitle;
+    if (durationNum !== plan.duration_hours) patchPayload.duration_hours = durationNum;
     if (priceNum !== plan.price_naira) patchPayload.price_kobo = Math.round(priceNum * 100);
     if (speedNum !== plan.speed_limit_mbps) patchPayload.speed_limit_mbps = speedNum;
     if (pointsAwardNum !== plan.points_award) patchPayload.points_award = pointsAwardNum;
@@ -1217,6 +1232,36 @@ export const AdminPlansSection: React.FC = () => {
       setError(err instanceof Error ? err.message : 'Could not update plan.');
     } finally {
       setSavingId(null);
+    }
+  };
+
+  const handleConfirmDeletePlan = async () => {
+    if (!planPendingDelete) return;
+    const targetPlan = planPendingDelete;
+    setError(null);
+    setSuccess(null);
+    setDeletingId(targetPlan.id);
+
+    try {
+      await apiAdminDeletePlan(targetPlan.id);
+      setPlans((prev) => prev.filter((item) => item.id !== targetPlan.id));
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[targetPlan.id];
+        return next;
+      });
+      setPlanPendingDelete(null);
+      setSuccess('Plan deleted.');
+    } catch (err) {
+      setPlanPendingDelete(null);
+      if (err instanceof ApiError && err.status === 404) {
+        setError('Plan not found.');
+        await load();
+      } else {
+        setError(err instanceof Error ? err.message : 'Could not delete plan.');
+      }
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -1317,7 +1362,8 @@ export const AdminPlansSection: React.FC = () => {
                 id="new-plan-duration"
                 type="number"
                 min={1}
-                max={8784}
+                max={8760}
+                step={1}
                 required
                 value={newDurationHours}
                 onChange={(e) => setNewDurationHours(e.target.value)}
@@ -1488,6 +1534,25 @@ export const AdminPlansSection: React.FC = () => {
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
+                    <label className="block font-bold text-[#1B2A4A] mb-1">
+                      Duration (Hours)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={8760}
+                      step={1}
+                      value={d.duration_hours}
+                      onChange={(e) =>
+                        setDrafts((prev) => ({
+                          ...prev,
+                          [p.id]: { ...d, duration_hours: e.target.value },
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs font-mono"
+                    />
+                  </div>
+                  <div>
                     <label className="block font-bold text-[#1B2A4A] mb-1">Price (₦)</label>
                     <input
                       type="number"
@@ -1555,35 +1620,49 @@ export const AdminPlansSection: React.FC = () => {
                       className="w-full px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs font-mono"
                     />
                   </div>
+                  <div>
+                    <label className="block font-bold text-[#1B2A4A] mb-1">
+                      Points to Buy
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={d.points_cost}
+                      placeholder="Cash only"
+                      onChange={(e) =>
+                        setDrafts((prev) => ({
+                          ...prev,
+                          [p.id]: { ...d, points_cost: e.target.value },
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs font-mono"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block font-bold text-[#1B2A4A] mb-1">
-                    Points to Buy
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={d.points_cost}
-                    placeholder="Cash only"
-                    onChange={(e) =>
-                      setDrafts((prev) => ({
-                        ...prev,
-                        [p.id]: { ...d, points_cost: e.target.value },
-                      }))
-                    }
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs font-mono"
-                  />
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={savingId === p.id || deletingId === p.id}
+                    onClick={() => handleSavePlan(p)}
+                    className="flex-1 px-3 py-2 bg-[#3D1152] hover:bg-[#1B2A4A] text-white font-bold rounded-lg cursor-pointer disabled:opacity-50"
+                  >
+                    {savingId === p.id ? 'Saving...' : 'Save'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingId === p.id || deletingId === p.id}
+                    onClick={() => {
+                      setError(null);
+                      setSuccess(null);
+                      setPlanPendingDelete(p);
+                    }}
+                    className="px-3 py-2 bg-white hover:bg-[#F4364A] text-[#F4364A] hover:text-white border border-[#F4364A] font-bold rounded-lg cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  disabled={savingId === p.id}
-                  onClick={() => handleSavePlan(p)}
-                  className="w-full px-3 py-2 bg-[#3D1152] hover:bg-[#1B2A4A] text-white font-bold rounded-lg cursor-pointer disabled:opacity-50"
-                >
-                  {savingId === p.id ? 'Saving...' : 'Save'}
-                </button>
               </div>
             );
           })
@@ -1593,23 +1672,24 @@ export const AdminPlansSection: React.FC = () => {
       {/* Tablet / Desktop Table (>= sm) */}
       <div className="hidden sm:block bg-white border border-[#D4D4D4] rounded-xl overflow-hidden">
         <div className="w-full overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs min-w-[920px]">
+          <table className="w-full text-left border-collapse text-xs min-w-[1040px]">
             <thead>
               <tr className="bg-[#F2F2F2] border-b border-[#D4D4D4] text-[#1B2A4A] font-bold">
                 <th className="py-3 px-3">Title</th>
+                <th className="py-3 px-3">Duration (Hours)</th>
                 <th className="py-3 px-3">Price (₦)</th>
                 <th className="py-3 px-3">Devices covered</th>
                 <th className="py-3 px-3">Speed (Mbps)</th>
                 <th className="py-3 px-3">Points Earned</th>
                 <th className="py-3 px-3">Points to Buy</th>
                 <th className="py-3 px-3">On Sale</th>
-                <th className="py-3 px-3 text-right">Save</th>
+                <th className="py-3 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5E5E5]">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-[#555555]">
+                  <td colSpan={9} className="py-8 text-center text-[#555555]">
                     Loading plans...
                   </td>
                 </tr>
@@ -1631,6 +1711,23 @@ export const AdminPlansSection: React.FC = () => {
                             }))
                           }
                           className="w-40 px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs"
+                        />
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <input
+                          type="number"
+                          min={1}
+                          max={8760}
+                          step={1}
+                          value={d.duration_hours}
+                          aria-label={`Duration hours for ${p.title}`}
+                          onChange={(e) =>
+                            setDrafts((prev) => ({
+                              ...prev,
+                              [p.id]: { ...d, duration_hours: e.target.value },
+                            }))
+                          }
+                          className="w-24 px-2.5 py-1.5 bg-white border border-[#CCCCCC] rounded-lg text-xs font-mono"
                         />
                       </td>
                       <td className="py-2.5 px-3">
@@ -1727,14 +1824,29 @@ export const AdminPlansSection: React.FC = () => {
                         </label>
                       </td>
                       <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          disabled={savingId === p.id}
-                          onClick={() => handleSavePlan(p)}
-                          className="px-3 py-1.5 bg-[#3D1152] hover:bg-[#1B2A4A] text-white font-bold rounded-lg whitespace-nowrap cursor-pointer disabled:opacity-50"
-                        >
-                          {savingId === p.id ? 'Saving...' : 'Save'}
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            disabled={savingId === p.id || deletingId === p.id}
+                            onClick={() => handleSavePlan(p)}
+                            className="px-3 py-1.5 bg-[#3D1152] hover:bg-[#1B2A4A] text-white font-bold rounded-lg whitespace-nowrap cursor-pointer disabled:opacity-50"
+                          >
+                            {savingId === p.id ? 'Saving...' : 'Save'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingId === p.id || deletingId === p.id}
+                            onClick={() => {
+                              setError(null);
+                              setSuccess(null);
+                              setPlanPendingDelete(p);
+                            }}
+                            className="px-2.5 py-1.5 bg-white hover:bg-[#F4364A] text-[#F4364A] hover:text-white border border-[#F4364A] font-bold rounded-lg whitespace-nowrap cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1744,6 +1856,62 @@ export const AdminPlansSection: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {/* Delete Plan Confirmation Modal */}
+      {planPendingDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-plan-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1B2A4A]/70 backdrop-blur-xs animate-in fade-in duration-150"
+        >
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-[#D4D4D4] overflow-hidden text-[#222222]">
+            <div className="bg-[#3D1152] text-white px-5 py-3.5 border-b border-[#2C0B3C] flex items-center justify-between gap-2">
+              <h3 id="delete-plan-dialog-title" className="text-sm font-bold">
+                Delete plan
+              </h3>
+              <button
+                type="button"
+                disabled={deletingId === planPendingDelete.id}
+                onClick={() => setPlanPendingDelete(null)}
+                className="text-white/80 hover:text-white p-1 rounded-lg cursor-pointer disabled:opacity-50"
+                aria-label="Close dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="p-3 bg-[#F2F2F2] border border-[#D4D4D4] rounded-xl text-xs">
+                <p className="font-bold text-[#1B2A4A]">{planPendingDelete.title}</p>
+                <p className="font-mono text-[#555555] mt-0.5">
+                  ID: {planPendingDelete.id}
+                </p>
+              </div>
+              <p className="text-sm text-[#222222] leading-relaxed font-medium">
+                Delete this plan? This cannot be undone.
+              </p>
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={deletingId === planPendingDelete.id}
+                  onClick={() => setPlanPendingDelete(null)}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-white hover:bg-[#F2F2F2] text-[#1B2A4A] border border-[#CCCCCC] font-bold text-xs rounded-xl cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingId === planPendingDelete.id}
+                  onClick={handleConfirmDeletePlan}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-[#F4364A] hover:bg-[#3D1152] text-white font-bold text-xs rounded-xl cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  {deletingId === planPendingDelete.id ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

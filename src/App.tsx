@@ -58,6 +58,8 @@ export default function App() {
     activeDevices: 0,
     points: 0,
     linkedDevices: [],
+    planCredits: [],
+    openSlots: 0,
   };
 
   const [pathname, setPathname] = useState<string>(() =>

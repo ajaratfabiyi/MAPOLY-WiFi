@@ -111,7 +111,7 @@ export interface AdminPlanItem {
   id: string;
   title: string;
   price_naira: number;
-  duration_hours?: number;
+  duration_hours: number;
   speed_limit_mbps: number | null;
   points_award: number;
   points_cost: number | null;
@@ -555,7 +555,9 @@ export async function apiAdminListPlans(): Promise<AdminPlanItem[]> {
       title: String(p.title || ''),
       price_naira: Number(p.price_naira ?? 0),
       duration_hours:
-        typeof p.duration_hours === 'number' ? p.duration_hours : undefined,
+        typeof p.duration_hours === 'number' && p.duration_hours >= 1
+          ? Math.floor(p.duration_hours)
+          : 24,
       speed_limit_mbps:
         p.speed_limit_mbps === null || p.speed_limit_mbps === undefined
           ? null
@@ -591,6 +593,12 @@ export function apiAdminPatchPlan(
   return apiRequest(`/api/admin/plans/${encodeURIComponent(planId)}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
+  });
+}
+
+export function apiAdminDeletePlan(planId: string): Promise<void> {
+  return apiRequest<void>(`/api/admin/plans/${encodeURIComponent(planId)}`, {
+    method: 'DELETE',
   });
 }
 

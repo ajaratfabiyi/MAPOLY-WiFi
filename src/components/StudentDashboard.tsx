@@ -1286,6 +1286,54 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               )}
             </div>
 
+            {/* Open Plan Slots Block (only shown when open_slots > 0) */}
+            {(session.openSlots ?? 0) > 0 && (
+              <div className="border border-[#3D1152]/30 rounded-2xl p-4 sm:p-5 bg-white text-[#222222] space-y-3 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-[#F0A030] shrink-0" />
+                    <h4 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#1B2A4A]">
+                      Open plan slots
+                    </h4>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#3D1152] text-white text-[11px] font-bold">
+                    {session.openSlots} open {session.openSlots === 1 ? 'slot' : 'slots'}
+                  </span>
+                </div>
+
+                {(() => {
+                  const activeCredits = (session.planCredits || []).filter(
+                    (credit) => credit.slotsLeft > 0
+                  );
+                  if (activeCredits.length === 0) return null;
+                  return (
+                    <div className="space-y-2">
+                      {activeCredits.map((credit) => (
+                        <div
+                          key={credit.id}
+                          className="p-3 bg-[#F2F2F2]/70 border border-[#D4D4D4] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-bold text-[#1B2A4A] truncate">
+                              {credit.planTitle}
+                            </p>
+                            <p className="text-[11px] text-[#555555]">
+                              {credit.expiresAt
+                                ? `Expires: ${formatPaymentDate(credit.expiresAt)}`
+                                : 'No expiry'}
+                            </p>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-lg bg-[#F0A030]/25 border border-[#F0A030]/50 text-[#1B2A4A] text-xs font-bold self-start sm:self-auto shrink-0">
+                            {credit.slotsLeft} {credit.slotsLeft === 1 ? 'slot' : 'slots'} left
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
             {/* Linked Devices List */}
             <div className="border border-[#D4D4D4] rounded-2xl p-4 sm:p-5 bg-white text-[#222222]">
               <div className="flex items-center justify-between gap-2 mb-3">

@@ -6,23 +6,14 @@ import {
   KeyRound,
   Eye,
   EyeOff,
-  Sparkles,
   ArrowRight,
-  ShieldCheck,
   CheckCircle2,
   Ticket,
   AlertCircle,
-  HelpCircle,
   Mail,
   BadgeCheck,
-  Building,
-  Briefcase,
-  Key,
-  Shield,
   Check,
-  X,
   Radio,
-  Info,
   ExternalLink,
 } from 'lucide-react';
 import { UserSession } from '../types';
@@ -70,7 +61,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
   const [loginPassword, setLoginPassword] = useState('');
   const [rememberDevice, setRememberDevice] = useState(true);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
-
 
   // Sign up form state
   const [regUserType, setRegUserType] = useState<'student' | 'lecturer' | 'guest' | 'gated'>('student');
@@ -371,6 +361,8 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
               priority: null,
             },
           ],
+          planCredits: [],
+          openSlots: 0,
         };
 
         onLoginSuccess(voucherSession);
@@ -455,112 +447,112 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             )}
 
             <form onSubmit={handleLoginSubmit} className="space-y-4">
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-[#1B2A4A]">
-                  Email Address
-                </label>
-              </div>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#555555]">
-                  <Mail className="w-4 h-4" />
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-[#1B2A4A]">
+                    Email Address
+                  </label>
                 </div>
-                <input
-                  type="email"
-                  required
-                  value={loginIdentifier}
-                  onChange={(e) => setLoginIdentifier(e.target.value)}
-                  placeholder="e.g. student@mapoly.edu.ng"
-                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-[#CCCCCC] rounded-xl text-base sm:text-sm text-[#222222] placeholder:text-[#777777] focus:outline-none focus:ring-2 focus:ring-[#3D1152] focus:border-[#3D1152]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-[#1B2A4A]">
-                  Password
-                </label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setErrorMessage('To reset your MAPOLY WiFi password, please visit the ICT Directorate.')
-                  }
-                  className="text-xs font-semibold text-[#1B2A4A] hover:text-[#3D1152] hover:underline cursor-pointer"
-                >
-                  Forgot password?
-                </button>
-              </div>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#555555]">
-                  <Lock className="w-4 h-4" />
-                </div>
-                <input
-                  type={showLoginPassword ? 'text' : 'password'}
-                  required
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="w-full pl-10 pr-11 py-2.5 bg-white border border-[#CCCCCC] rounded-xl text-base sm:text-sm text-[#222222] placeholder:text-[#777777] focus:outline-none focus:ring-2 focus:ring-[#3D1152] focus:border-[#3D1152] transition-colors"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowLoginPassword(!showLoginPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#555555] hover:text-[#1B2A4A] cursor-pointer"
-                  title={showLoginPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            {deviceInfo.isRouterCaptured && deviceInfo.macAddress && (
-              <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-2 cursor-pointer">
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#555555]">
+                    <Mail className="w-4 h-4" />
+                  </div>
                   <input
-                    type="checkbox"
-                    checked={rememberDevice}
-                    onChange={(e) => setRememberDevice(e.target.checked)}
-                    className="w-4 h-4 text-[#3D1152] accent-[#3D1152] rounded border-[#CCCCCC] focus:ring-[#3D1152]"
+                    type="email"
+                    required
+                    value={loginIdentifier}
+                    onChange={(e) => setLoginIdentifier(e.target.value)}
+                    placeholder="e.g. student@mapoly.edu.ng"
+                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-[#CCCCCC] rounded-xl text-base sm:text-sm text-[#222222] placeholder:text-[#777777] focus:outline-none focus:ring-2 focus:ring-[#3D1152] focus:border-[#3D1152]"
                   />
-                  <span className="text-xs text-[#222222]">Remember this device MAC</span>
-                </label>
+                </div>
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-3 px-4 bg-[#F0A030] hover:bg-[#3D1152] active:scale-[0.99] text-[#222222] hover:text-white font-bold text-sm rounded-xl shadow-md shadow-[#1B2A4A]/15 transition-all flex items-center justify-center gap-2 group disabled:opacity-60 cursor-pointer"
-            >
-              <Wifi className="w-4 h-4" />
-              <span>Login</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-            </button>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-[#1B2A4A]">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setErrorMessage('To reset your MAPOLY WiFi password, please visit the ICT Directorate.')
+                    }
+                    className="text-xs font-semibold text-[#1B2A4A] hover:text-[#3D1152] hover:underline cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#555555]">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <input
+                    type={showLoginPassword ? 'text' : 'password'}
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="w-full pl-10 pr-11 py-2.5 bg-white border border-[#CCCCCC] rounded-xl text-base sm:text-sm text-[#222222] placeholder:text-[#777777] focus:outline-none focus:ring-2 focus:ring-[#3D1152] focus:border-[#3D1152] transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPassword(!showLoginPassword)}
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#555555] hover:text-[#1B2A4A] cursor-pointer"
+                    title={showLoginPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
 
-            <p className="text-[11px] leading-relaxed text-[#555555] text-center">
-              By logging in, you agree to the collection and retention of your username and email address for account management, service delivery, and communication purposes in accordance with our Privacy Policy.
-            </p>
+              {deviceInfo.isRouterCaptured && deviceInfo.macAddress && (
+                <div className="flex items-center justify-between pt-1">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={rememberDevice}
+                      onChange={(e) => setRememberDevice(e.target.checked)}
+                      className="w-4 h-4 text-[#3D1152] accent-[#3D1152] rounded border-[#CCCCCC] focus:ring-[#3D1152]"
+                    />
+                    <span className="text-xs text-[#222222]">Remember this device MAC</span>
+                  </label>
+                </div>
+              )}
 
-            {/* Seamless Switch to Sign Up without page reload */}
-            <div className="pt-4 border-t border-[#E2E2E2] text-center">
-              <p className="text-xs text-[#222222]">
-                New user needing network access?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    switchAuthMode('signup');
-                    setErrorMessage(null);
-                    setSuccessMessage(null);
-                  }}
-                  className="font-bold text-[#1B2A4A] hover:text-[#3D1152] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                >
-                  Create Account / Sign Up
-                  <ArrowRight className="w-3 h-3" />
-                </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full py-3 px-4 bg-[#F0A030] hover:bg-[#3D1152] active:scale-[0.99] text-[#222222] hover:text-white font-bold text-sm rounded-xl shadow-md shadow-[#1B2A4A]/15 transition-all flex items-center justify-center gap-2 group disabled:opacity-60 cursor-pointer"
+              >
+                <Wifi className="w-4 h-4" />
+                <span>Login</span>
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              </button>
+
+              <p className="text-[11px] leading-relaxed text-[#555555] text-center">
+                By logging in, you agree to the collection and retention of your username and email address for account management, service delivery, and communication purposes in accordance with our Privacy Policy.
               </p>
-            </div>
-          </form>
+
+              {/* Seamless Switch to Sign Up without page reload */}
+              <div className="pt-4 border-t border-[#E2E2E2] text-center">
+                <p className="text-xs text-[#222222]">
+                  New user needing network access?{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      switchAuthMode('signup');
+                      setErrorMessage(null);
+                      setSuccessMessage(null);
+                    }}
+                    className="font-bold text-[#1B2A4A] hover:text-[#3D1152] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    Create Account / Sign Up
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </p>
+              </div>
+            </form>
           </>
         )}
 
@@ -647,30 +639,26 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
 
             {/* B. If its LECTURER: collect institutional email, password & confirm */}
             {regUserType === 'lecturer' && (
-              <>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#1B2A4A] mb-1.5">
-                      Institutional Email
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#555555]">
-                        <Mail className="w-4 h-4" />
-                      </div>
-                      <input
-                        type="email"
-                        required
-                        value={regEmail}
-                        onChange={(e) => setRegEmail(e.target.value)}
-                        placeholder="adeleke.b@mapoly.edu.ng"
-                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-[#CCCCCC] rounded-xl text-sm text-[#222222] placeholder:text-[#777777] focus:outline-none focus:ring-2 focus:ring-[#3D1152] focus:border-[#3D1152]"
-                      />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#1B2A4A] mb-1.5">
+                    Institutional Email
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#555555]">
+                      <Mail className="w-4 h-4" />
                     </div>
+                    <input
+                      type="email"
+                      required
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                      placeholder="adeleke.b@mapoly.edu.ng"
+                      className="w-full pl-10 pr-4 py-2.5 bg-white border border-[#CCCCCC] rounded-xl text-sm text-[#222222] placeholder:text-[#777777] focus:outline-none focus:ring-2 focus:ring-[#3D1152] focus:border-[#3D1152]"
+                    />
                   </div>
-
-</div>
-              </>
+                </div>
+              </div>
             )}
 
             {/* C. If its GUEST: collect email and password & confirm */}
@@ -719,7 +707,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
                 </div>
               </div>
             )}
-
 
             {/* PASSWORD AND CONFIRM PASSWORD (WITH PREVIEW & 6-CHARACTER STRENGTH CHECK) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
@@ -939,7 +926,6 @@ export const CaptiveAuthCard: React.FC<CaptiveAuthCardProps> = ({
             </div>
           </form>
         )}
-
       </div>
 
       {/* Device MAC Details Modal */}

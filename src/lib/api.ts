@@ -65,6 +65,14 @@ export interface DeviceOut {
   priority: number | null;
 }
 
+export interface PlanCreditOut {
+  id: number;
+  plan_id: string;
+  plan_title: string | null;
+  slots_left: number;
+  expires_at: string | null;
+}
+
 export interface MeResponse {
   id?: number;
   email: string;
@@ -84,6 +92,8 @@ export interface MeResponse {
   max_devices: number | null;
   points: number;
   devices: DeviceOut[];
+  plan_credits?: PlanCreditOut[];
+  open_slots?: number;
 }
 
 export interface PublicAnnouncement {
@@ -159,7 +169,7 @@ export async function apiRequest<T>(
 
   if (res.status === 204) {
     if (!res.ok) {
-      throw new ApiError(`Request failed (${res.status})`, res.status);
+      throw new ApiError('Request failed. Please try again.', res.status);
     }
     return undefined as T;
   }
@@ -176,7 +186,7 @@ export async function apiRequest<T>(
 
   if (!res.ok) {
     throw new ApiError(
-      parseErrorDetail(data, `Request failed (${res.status})`),
+      parseErrorDetail(data, 'Request failed. Please try again.'),
       res.status
     );
   }
@@ -290,7 +300,7 @@ export async function apiUpdateMyPassword(payload: {
         ? 'Current password is incorrect.'
         : res.status === 422
           ? 'New password must be different and at least 8 characters long.'
-          : `Request failed (${res.status})`;
+          : 'Unable to update password. Please try again.';
     throw new Error(parseErrorDetail(data, fallback));
   }
 }
@@ -418,7 +428,7 @@ export async function apiRedeemPoints(
           ? 'This plan cannot be bought with points.'
           : res.status === 403
             ? 'Device or account not allowed.'
-            : `Request failed (${res.status})`;
+            : 'Could not redeem points. Please try again.';
     throw new Error(parseErrorDetail(data, statusFallback));
   }
   return data as RedeemPointsResponse;
@@ -600,5 +610,15 @@ export function mapMeToSession(
     maxDevices: me.max_devices ?? undefined,
     points: typeof me.points === 'number' ? me.points : 0,
     linkedDevices: devices,
+    planCredits: Array.isArray(me.plan_credits)
+      ? me.plan_credits.map((c) => ({
+          id: Number(c.id),
+          planId: String(c.plan_id || ''),
+          planTitle: String(c.plan_title || c.plan_id || 'WiFi Plan'),
+          slotsLeft: Number(c.slots_left ?? 0),
+          expiresAt: c.expires_at ?? null,
+        }))
+      : [],
+    openSlots: typeof me.open_slots === 'number' ? me.open_slots : 0,
   };
 }

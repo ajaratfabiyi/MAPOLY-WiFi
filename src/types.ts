@@ -17,6 +17,14 @@ export interface LinkedDevice {
   priority: number | null;
 }
 
+export interface PlanCredit {
+  id: number;
+  planId: string;
+  planTitle: string;
+  slotsLeft: number;
+  expiresAt: string | null;
+}
+
 export interface UserSession {
   id?: number;
   isLoggedIn: boolean;
@@ -48,6 +56,8 @@ export interface UserSession {
   maxDevices?: number;
   points: number;
   linkedDevices: LinkedDevice[];
+  planCredits?: PlanCredit[];
+  openSlots?: number;
 }
 
 export interface DataPlan {
